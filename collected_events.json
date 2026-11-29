@@ -65,17 +65,6 @@
    "collected_at": "2026-08-28T12:39:41.603859+09:00"
   },
   {
-   "event_id": "evx-61cfa675b0bbfc83",
-   "name": "국보순회전 - 금관과 금방울, 어린 영혼과 함께하다",
-   "event_type": "EXHIBITION",
-   "start": "2026-09-08",
-   "end": "2026-11-22",
-   "coord": null,
-   "address": null,
-   "region": "경북",
-   "collected_at": "2026-09-02T06:57:42.655806+09:00"
-  },
-  {
    "event_id": "evx-1b3c4ed961f46097",
    "name": "2026 세종 주택전시관 복합문화행사",
    "event_type": "OTHER",
@@ -165,20 +154,6 @@
    "collected_at": "2026-09-24T07:26:09.384987+09:00"
   },
   {
-   "event_id": "evx-6af8757fba203b61",
-   "name": "포항국제불빛축제",
-   "event_type": "FESTIVAL",
-   "start": "2026-11-20",
-   "end": "2026-11-22",
-   "coord": {
-    "lat": 36.0559684,
-    "lng": 129.3779671
-   },
-   "address": "경상북도 포항시 북구 해안로 48 (항구동) 영일대 해수욕장 외 포항시 일원",
-   "region": "경북",
-   "collected_at": "2026-10-01T08:10:25.471050+09:00"
-  },
-  {
    "event_id": "evx-843742a4baea0e0d",
    "name": "2026 서울 보육인 한마당 축제",
    "event_type": "FESTIVAL",
@@ -191,20 +166,6 @@
    "address": "동대문디자인플라자",
    "region": "서울",
    "collected_at": "2026-10-01T08:10:25.471050+09:00"
-  },
-  {
-   "event_id": "tourapi-3368470",
-   "name": "경기미 디저트 페스타",
-   "event_type": "FESTIVAL",
-   "start": "2026-11-21",
-   "end": "2026-11-22",
-   "coord": {
-    "lat": 37.2668071001,
-    "lng": 126.9971816138
-   },
-   "address": "경기도 수원시 권선구 세화로134번길 37 (서둔동)",
-   "region": "경기",
-   "collected_at": "2026-10-21T07:46:03.381070+09:00"
   },
   {
    "event_id": "evx-956eb654393a84cc",
@@ -257,20 +218,6 @@
    "collected_at": "2026-10-05T07:28:45.640028+09:00"
   },
   {
-   "event_id": "evx-d37d00889b413e63",
-   "name": "제11회 삼척 국회 전시회",
-   "event_type": "EXHIBITION",
-   "start": "2026-10-23",
-   "end": "2026-11-22",
-   "coord": {
-    "lat": 37.4679249803602,
-    "lng": 129.169840592389
-   },
-   "address": "삼척 해변일원(삼척시 테마타운길 76)",
-   "region": "강원",
-   "collected_at": "2026-10-09T08:54:19.835864+09:00"
-  },
-  {
    "event_id": "tourapi-3492276",
    "name": "2026 문화가 있는 날",
    "event_type": "FESTIVAL",
@@ -283,20 +230,6 @@
    "address": "인천광역시 제물포구 송현동",
    "region": "인천",
    "collected_at": "2026-10-21T07:46:03.381070+09:00"
-  },
-  {
-   "event_id": "evx-ea59144572d518c3",
-   "name": "제11회 삼척 국화 전시회",
-   "event_type": "EXHIBITION",
-   "start": "2026-10-23",
-   "end": "2026-11-22",
-   "coord": {
-    "lat": 37.4679249803602,
-    "lng": 129.169840592389
-   },
-   "address": "삼척 해변일원(삼척시 테마타운길 76)",
-   "region": "강원",
-   "collected_at": "2026-10-10T08:26:32.962824+09:00"
   },
   {
    "event_id": "evx-d790ee328ed35eb8",
@@ -427,20 +360,6 @@
    "collected_at": "2026-10-21T07:46:03.381070+09:00"
   },
   {
-   "event_id": "evx-254c2f2c003d1c76",
-   "name": "화순 미리미리 크리스마스",
-   "event_type": "FESTIVAL",
-   "start": "2026-11-21",
-   "end": "2026-11-22",
-   "coord": {
-    "lat": 35.0645119791195,
-    "lng": 126.986502436773
-   },
-   "address": null,
-   "region": "전남",
-   "collected_at": "2026-10-17T07:10:37.606218+09:00"
-  },
-  {
    "event_id": "evx-6d3e3aae718d14f9",
    "name": "주스멍 도르멍",
    "event_type": "OTHER",
@@ -450,45 +369,6 @@
    "address": "제주도 일대",
    "region": "제주",
    "collected_at": "2026-10-17T07:10:37.606218+09:00"
-  },
-  {
-   "event_id": "evx-7651ecfb6bd0d573",
-   "name": "2026 악뮤 콘서트 '소문의 낙원' 전국투어 대구 공연",
-   "event_type": "PERFORMANCE",
-   "start": "2026-11-21",
-   "end": "2026-11-22",
-   "coord": null,
-   "address": null,
-   "region": "대구",
-   "collected_at": "2026-10-18T06:40:57.062583+09:00"
-  },
-  {
-   "event_id": "popup-1bd4c3e49bae4ce6",
-   "name": "메이플스토리 in 롯데월드 부산",
-   "event_type": "POPUP",
-   "start": "2026-08-29",
-   "end": "2026-11-22",
-   "coord": {
-    "lat": 35.1961130003038,
-    "lng": 129.213344761055
-   },
-   "address": "부산 기장군 기장읍 동부산관광로 42",
-   "region": "부산",
-   "collected_at": "2026-10-18T22:49:40.996197+09:00"
-  },
-  {
-   "event_id": "popup-248f2d8018e31145",
-   "name": "프로세카 × 애니플러스 콜라보 카페 부산",
-   "event_type": "POPUP",
-   "start": "2026-10-08",
-   "end": "2026-11-22",
-   "coord": {
-    "lat": 35.1529239695577,
-    "lng": 129.059604905121
-   },
-   "address": "부산 부산진구 중앙대로 672",
-   "region": "부산",
-   "collected_at": "2026-10-18T22:49:40.996197+09:00"
   },
   {
    "event_id": "popup-30e1cc56ff0875e2",
@@ -628,20 +508,6 @@
    },
    "address": "경기도 안양시 만안구 예술공원로 180 (안양동)",
    "region": "경기",
-   "collected_at": "2026-10-18T23:15:44.118779+09:00"
-  },
-  {
-   "event_id": "tourapi-3370452",
-   "name": "2026 수성국제비엔날레",
-   "event_type": "FESTIVAL",
-   "start": "2026-10-27",
-   "end": "2026-11-22",
-   "coord": {
-    "lat": 35.8293696738,
-    "lng": 128.6205920321
-   },
-   "address": "대구광역시 수성구 무학로 112 (두산동)",
-   "region": "대구",
    "collected_at": "2026-10-18T23:15:44.118779+09:00"
   },
   {
@@ -813,20 +679,6 @@
    "collected_at": "2026-10-18T23:15:44.118779+09:00"
   },
   {
-   "event_id": "tourapi-2410727",
-   "name": "2026 보드게임페스타(시즌2)",
-   "event_type": "FESTIVAL",
-   "start": "2026-11-21",
-   "end": "2026-11-22",
-   "coord": {
-    "lat": 37.4960376287,
-    "lng": 127.0707521701
-   },
-   "address": "서울특별시 강남구 남부순환로 3104 (대치동)",
-   "region": "서울",
-   "collected_at": "2026-10-18T23:15:44.118779+09:00"
-  },
-  {
    "event_id": "tourapi-2720203",
    "name": "2026 서울거리공연 구석구석라이브",
    "event_type": "FESTIVAL",
@@ -939,20 +791,6 @@
    "collected_at": "2026-10-18T23:15:44.118779+09:00"
   },
   {
-   "event_id": "tourapi-1129018",
-   "name": "2026 인천국제디자인페어(INDEF)",
-   "event_type": "FESTIVAL",
-   "start": "2026-11-20",
-   "end": "2026-11-22",
-   "coord": {
-    "lat": 37.4476124937,
-    "lng": 126.700028637
-   },
-   "address": "인천광역시 남동구 예술로 149 (구월동)",
-   "region": "인천",
-   "collected_at": "2026-10-18T23:15:44.118779+09:00"
-  },
-  {
    "event_id": "tourapi-3468240",
    "name": "전라관찰사의 탄생",
    "event_type": "FESTIVAL",
@@ -981,17 +819,6 @@
    "collected_at": "2026-10-18T23:34:11.543439+09:00"
   },
   {
-   "event_id": "evx-f18c7a3adc721495",
-   "name": "Peak & Soak in 부산",
-   "event_type": "FESTIVAL",
-   "start": "2026-11-07",
-   "end": "2026-11-22",
-   "coord": null,
-   "address": null,
-   "region": "부산",
-   "collected_at": "2026-10-19T06:46:38.883754+09:00"
-  },
-  {
    "event_id": "evx-740ac852a396cacf",
    "name": "2026 대한민국 지방시대 엑스포",
    "event_type": "EXHIBITION",
@@ -1001,20 +828,6 @@
    "address": null,
    "region": "충북",
    "collected_at": "2026-10-20T08:02:29.997041+09:00"
-  },
-  {
-   "event_id": "tourapi-3301415",
-   "name": "무안 YD 페스티벌",
-   "event_type": "FESTIVAL",
-   "start": "2026-11-20",
-   "end": "2026-11-22",
-   "coord": {
-    "lat": 34.8111428583,
-    "lng": 126.4628109019
-   },
-   "address": "전남광주통합특별시 무안군 삼향읍 대죽서로16번길 16",
-   "region": "전남",
-   "collected_at": "2026-10-21T07:46:03.381070+09:00"
   },
   {
    "event_id": "tourapi-2789700",
@@ -1056,34 +869,6 @@
    "collected_at": "2026-10-24T07:34:15.172199+09:00"
   },
   {
-   "event_id": "tourapi-3360113",
-   "name": "게임문화축제",
-   "event_type": "FESTIVAL",
-   "start": "2026-11-19",
-   "end": "2026-11-22",
-   "coord": {
-    "lat": 35.1657825587,
-    "lng": 129.1350266435
-   },
-   "address": "부산광역시 해운대구 APEC로 30 (우동)",
-   "region": "부산",
-   "collected_at": "2026-10-27T08:20:48.016322+09:00"
-  },
-  {
-   "event_id": "tourapi-2854855",
-   "name": "2026 대한민국 관광기념품 박람회",
-   "event_type": "FESTIVAL",
-   "start": "2026-11-20",
-   "end": "2026-11-22",
-   "coord": {
-    "lat": 37.5660539726,
-    "lng": 127.0095547691
-   },
-   "address": "서울특별시 중구 을지로 281 (을지로7가)",
-   "region": "서울",
-   "collected_at": "2026-10-27T08:20:48.016322+09:00"
-  },
-  {
    "event_id": "tourapi-3522322",
    "name": "오슬로우 빈티지 크리스마스 마켓",
    "event_type": "FESTIVAL",
@@ -1098,20 +883,6 @@
    "collected_at": "2026-10-27T08:20:48.016322+09:00"
   },
   {
-   "event_id": "tourapi-3395188",
-   "name": "순창 KOREA 떡볶이 페스타",
-   "event_type": "FESTIVAL",
-   "start": "2026-11-21",
-   "end": "2026-11-22",
-   "coord": {
-    "lat": 35.3687554717,
-    "lng": 127.1123214189
-   },
-   "address": "전북특별자치도 순창군 순창읍 장류로 55",
-   "region": "전북",
-   "collected_at": "2026-10-29T08:31:46.552519+09:00"
-  },
-  {
    "event_id": "tourapi-3035607",
    "name": "광화문 마켓",
    "event_type": "FESTIVAL",
@@ -1124,20 +895,6 @@
    "address": "서울특별시 종로구 세종대로 지하172 (세종로)",
    "region": "서울",
    "collected_at": "2026-10-30T08:36:21.055875+09:00"
-  },
-  {
-   "event_id": "tourapi-506627",
-   "name": "최남단 방어 축제",
-   "event_type": "FESTIVAL",
-   "start": "2026-11-19",
-   "end": "2026-11-22",
-   "coord": {
-    "lat": 33.2144983016,
-    "lng": 126.2520492078
-   },
-   "address": "제주특별자치도 서귀포시 대정읍 최남단해안로 66",
-   "region": "제주",
-   "collected_at": "2026-10-31T08:12:30.873103+09:00"
   },
   {
    "event_id": "tourapi-1882134",
@@ -1703,20 +1460,6 @@
    "collected_at": "2026-11-06T09:31:28.668947+09:00"
   },
   {
-   "event_id": "evx-2e2dafc7fdb71028",
-   "name": "제22회 벌교꼬막축제",
-   "event_type": "FESTIVAL",
-   "start": "2026-11-20",
-   "end": "2026-11-22",
-   "coord": {
-    "lat": 34.8449459,
-    "lng": 127.3466615
-   },
-   "address": "전남 보성군 벌교천변 일원",
-   "region": "전남",
-   "collected_at": "2026-11-06T09:31:28.668947+09:00"
-  },
-  {
    "event_id": "evx-efbe8a6eff8dccb2",
    "name": "2026 제주감귤박람회",
    "event_type": "EXHIBITION",
@@ -1935,20 +1678,6 @@
    "collected_at": "2026-11-07T08:54:52.256737+09:00"
   },
   {
-   "event_id": "popup-3242aee049888982",
-   "name": "픽스피자 팝업스토어",
-   "event_type": "POPUP",
-   "start": "2026-10-22",
-   "end": "2026-11-22",
-   "coord": {
-    "lat": 37.5442490955149,
-    "lng": 127.050364793114
-   },
-   "address": "서울 성동구 연무장길 5-9",
-   "region": "서울",
-   "collected_at": "2026-11-07T08:54:52.256737+09:00"
-  },
-  {
    "event_id": "popup-76f89c20e84269b5",
    "name": "렌시스 팝업",
    "event_type": "POPUP",
@@ -1959,20 +1688,6 @@
     "lng": 127.054071597609
    },
    "address": "서울 성동구 연무장길 44",
-   "region": "서울",
-   "collected_at": "2026-11-07T08:54:52.256737+09:00"
-  },
-  {
-   "event_id": "popup-c6db24bdf097bbb6",
-   "name": "꿈자리가 이상한데요!? × Gratte 콜라보 카페",
-   "event_type": "POPUP",
-   "start": "2026-10-28",
-   "end": "2026-11-22",
-   "coord": {
-    "lat": 37.5577458058734,
-    "lng": 126.926498328277
-   },
-   "address": "서울 마포구 양화로 188 AK PLAZA 홍대 5층 animate cafe",
    "region": "서울",
    "collected_at": "2026-11-07T08:54:52.256737+09:00"
   },
@@ -2043,20 +1758,6 @@
     "lng": 126.977633
    },
    "address": "서울특별시 중구 태평로1가",
-   "region": "서울",
-   "collected_at": "2026-11-07T08:55:10.886412+09:00"
-  },
-  {
-   "event_id": "tourapi-4124907",
-   "name": "2026 쉬엄쉬엄모닝",
-   "event_type": "FESTIVAL",
-   "start": "2026-10-18",
-   "end": "2026-11-22",
-   "coord": {
-    "lat": 37.5452481279,
-    "lng": 127.1179813872
-   },
-   "address": "서울특별시 강동구 선사로 83-19 (천호동)",
    "region": "서울",
    "collected_at": "2026-11-07T08:55:10.886412+09:00"
   },
@@ -2297,17 +1998,6 @@
    "collected_at": "2026-11-09T08:04:41.044909+09:00"
   },
   {
-   "event_id": "evx-bb7eb4b8b5f38ec2",
-   "name": "2026 정읍 웰니스 축제",
-   "event_type": "FESTIVAL",
-   "start": "2026-11-21",
-   "end": "2026-11-22",
-   "coord": null,
-   "address": "전북 정읍시 내장산 관광특구 일원",
-   "region": "전북",
-   "collected_at": "2026-11-09T08:04:41.044909+09:00"
-  },
-  {
    "event_id": "evx-bd8073036bfc528e",
    "name": "2026 제주가구박람회x입주페스타 (2차)",
    "event_type": "EXHIBITION",
@@ -2413,20 +2103,6 @@
    "collected_at": "2026-11-10T11:21:49.800905+09:00"
   },
   {
-   "event_id": "evx-060db1509206fd3e",
-   "name": "제주일보 육아박람회 제주베페",
-   "event_type": "EXHIBITION",
-   "start": "2026-11-19",
-   "end": "2026-11-22",
-   "coord": {
-    "lat": 33.4975979,
-    "lng": 126.515686
-   },
-   "address": "제주종합경기장 한라체육관",
-   "region": "제주",
-   "collected_at": "2026-11-10T11:21:49.800905+09:00"
-  },
-  {
    "event_id": "evx-c514a0edbd6f93c9",
    "name": "국화전시회",
    "event_type": "EXHIBITION",
@@ -2478,20 +2154,6 @@
    "address": "충북 옥천군 옥천체육센터",
    "region": "충북",
    "collected_at": "2026-11-11T09:12:58.700877+09:00"
-  },
-  {
-   "event_id": "tourapi-3315407",
-   "name": "2026 제4차 제물포웨이브마켓",
-   "event_type": "FESTIVAL",
-   "start": "2026-11-21",
-   "end": "2026-11-22",
-   "coord": {
-    "lat": 37.4760834131,
-    "lng": 126.6146527143
-   },
-   "address": "인천광역시 제물포구 월미로 33 (북성동1가)",
-   "region": "인천",
-   "collected_at": "2026-11-11T09:19:27.553849+09:00"
   },
   {
    "event_id": "evx-7a656d2951d51fa5",
@@ -2809,20 +2471,6 @@
    "collected_at": "2026-11-13T09:39:46.932589+09:00"
   },
   {
-   "event_id": "evx-6a756f081b6083f6",
-   "name": "경상남도수목원 단풍축제",
-   "event_type": "FESTIVAL",
-   "start": "2026-10-31",
-   "end": "2026-11-22",
-   "coord": {
-    "lat": 35.1596287493298,
-    "lng": 128.294697645237
-   },
-   "address": "경남 진주시 경상남도수목원",
-   "region": "경남",
-   "collected_at": "2026-11-13T09:39:46.932589+09:00"
-  },
-  {
    "event_id": "tourapi-3545306",
    "name": "포천펫스타",
    "event_type": "FESTIVAL",
@@ -2873,17 +2521,6 @@
    "coord": null,
    "address": null,
    "region": "대전",
-   "collected_at": "2026-11-14T09:26:24.227777+09:00"
-  },
-  {
-   "event_id": "evx-bfe128dec032d665",
-   "name": "2026 대구웨딩정보박람회 3사합동 앵콜전",
-   "event_type": "OTHER",
-   "start": "2026-11-21",
-   "end": "2026-11-22",
-   "coord": null,
-   "address": null,
-   "region": "대구",
    "collected_at": "2026-11-14T09:26:24.227777+09:00"
   },
   {
@@ -3001,20 +2638,6 @@
    "coord": null,
    "address": "충남 태안문화예술회관 2층 전시실",
    "region": "충남",
-   "collected_at": "2026-11-14T09:26:24.227777+09:00"
-  },
-  {
-   "event_id": "evx-c5f5748218ecd42a",
-   "name": "제16회 경남연극인 페스티벌",
-   "event_type": "PERFORMANCE",
-   "start": "2026-11-18",
-   "end": "2026-11-22",
-   "coord": {
-    "lat": 35.533453771142014,
-    "lng": 128.70462607724872
-   },
-   "address": "밀양아리나",
-   "region": "경남",
    "collected_at": "2026-11-14T09:26:24.227777+09:00"
   },
   {
@@ -3455,20 +3078,6 @@
    "collected_at": "2026-11-17T11:35:11.971545+09:00"
   },
   {
-   "event_id": "evx-7ec80d024ada2b28",
-   "name": "하이원리조트 2026 아시아모델페스티벌",
-   "event_type": "FESTIVAL",
-   "start": "2026-11-18",
-   "end": "2026-11-22",
-   "coord": {
-    "lat": 37.20814465709975,
-    "lng": 128.82597024482814
-   },
-   "address": "강원 정선 하이원리조트",
-   "region": "강원",
-   "collected_at": "2026-11-17T11:35:11.971545+09:00"
-  },
-  {
    "event_id": "evx-a905b5f10076d4c2",
    "name": "2026 진보객주 사과 막걸리 축제",
    "event_type": "FESTIVAL",
@@ -3505,17 +3114,6 @@
    "coord": null,
    "address": null,
    "region": "경남",
-   "collected_at": "2026-11-17T11:35:11.971545+09:00"
-  },
-  {
-   "event_id": "evx-dc0c4cff5c5035e9",
-   "name": "2026 순창 코리아 떡볶이 페스타",
-   "event_type": "FESTIVAL",
-   "start": "2026-11-21",
-   "end": "2026-11-22",
-   "coord": null,
-   "address": null,
-   "region": "전북",
    "collected_at": "2026-11-17T11:35:11.971545+09:00"
   },
   {
@@ -3783,20 +3381,6 @@
    "collected_at": "2026-11-18T10:50:03.837307+09:00"
   },
   {
-   "event_id": "evx-228806ffe2d99da7",
-   "name": "2026 익산 K-김장문화축제",
-   "event_type": "FESTIVAL",
-   "start": "2026-11-21",
-   "end": "2026-11-22",
-   "coord": {
-    "lat": 35.9495023624986,
-    "lng": 126.985852538829
-   },
-   "address": "전북 익산시 중앙체육공원 일원",
-   "region": "전북",
-   "collected_at": "2026-11-18T10:50:03.837307+09:00"
-  },
-  {
    "event_id": "evx-a8f1f39e6d584d8a",
    "name": "2026 익산 무왕배 전국리틀야구대회",
    "event_type": "OTHER",
@@ -3844,20 +3428,6 @@
    },
    "address": "부산광역시 수영구 광안해변로 219 (광안동)",
    "region": "부산",
-   "collected_at": "2026-11-18T10:55:45.173889+09:00"
-  },
-  {
-   "event_id": "tourapi-4163259",
-   "name": "2026 전남 콘텐츠 페어 수도권 특별 체험전 〈10개의 이야기, 하나의 만남〉",
-   "event_type": "FESTIVAL",
-   "start": "2026-11-21",
-   "end": "2026-11-22",
-   "coord": {
-    "lat": 37.5734697478,
-    "lng": 126.9836237183
-   },
-   "address": "서울특별시 종로구 인사동9길 26 (견지동)",
-   "region": "서울",
    "collected_at": "2026-11-18T10:55:45.173889+09:00"
   },
   {
@@ -3967,20 +3537,6 @@
    "collected_at": "2026-11-19T17:45:52.598430+09:00"
   },
   {
-   "event_id": "evx-a96ddac3454f2593",
-   "name": "강릉크리스마스겨울축제",
-   "event_type": "FESTIVAL",
-   "start": "2026-11-22",
-   "end": "2026-11-22",
-   "coord": {
-    "lat": 37.7553885139564,
-    "lng": 128.89815033628
-   },
-   "address": null,
-   "region": "강원",
-   "collected_at": "2026-11-19T17:45:52.598430+09:00"
-  },
-  {
    "event_id": "evx-3a9a510cd5b3e9f0",
    "name": "2026 AI 에듀 엑스포",
    "event_type": "EXHIBITION",
@@ -4037,17 +3593,6 @@
    "collected_at": "2026-11-19T17:45:52.598430+09:00"
   },
   {
-   "event_id": "evx-13a13f20cb399df1",
-   "name": "제6회 무안 YD(Young Dream)페스티벌",
-   "event_type": "FESTIVAL",
-   "start": "2026-11-20",
-   "end": "2026-11-22",
-   "coord": null,
-   "address": "전남 무안군 삼향읍 남악중앙공원 및 김대중광장 일원",
-   "region": "전남",
-   "collected_at": "2026-11-19T17:45:52.598430+09:00"
-  },
-  {
    "event_id": "evx-29a422aa132710c0",
    "name": "2026 제주감귤박람회",
    "event_type": "EXHIBITION",
@@ -4058,20 +3603,6 @@
     "lng": 126.607075
    },
    "address": "제주특별자치도 서귀포시 남원읍 중산간동로 7413 (서귀포농업기술센터 일원)",
-   "region": "제주",
-   "collected_at": "2026-11-19T17:45:52.598430+09:00"
-  },
-  {
-   "event_id": "evx-add69981bae7c704",
-   "name": "제30회 제주미술제 '별:별 제미'",
-   "event_type": "EXHIBITION",
-   "start": "2026-11-14",
-   "end": "2026-11-22",
-   "coord": {
-    "lat": 33.504583940972,
-    "lng": 126.535207622801
-   },
-   "address": "제주문예회관, 산지천갤러리, 제주돌문화공원 오백장군갤러리",
    "region": "제주",
    "collected_at": "2026-11-19T17:45:52.598430+09:00"
   },
@@ -4185,17 +3716,6 @@
    "collected_at": "2026-11-20T10:25:40.411136+09:00"
   },
   {
-   "event_id": "evx-337e3f48f5d21e17",
-   "name": "2026 아시아 드림컵 핸드볼 대회",
-   "event_type": "OTHER",
-   "start": "2026-11-20",
-   "end": "2026-11-22",
-   "coord": null,
-   "address": "제주특별자치도 서귀포시 서귀포종합체육관",
-   "region": "경기",
-   "collected_at": "2026-11-20T10:25:40.411136+09:00"
-  },
-  {
    "event_id": "evx-331cc6ad22acc1df",
    "name": "2026년 12월 충북 축제 일정",
    "event_type": "FESTIVAL",
@@ -4296,20 +3816,6 @@
    "collected_at": "2026-11-21T09:55:56.352602+09:00"
   },
   {
-   "event_id": "evx-e6cd9773f958efa1",
-   "name": "2026 K-베이커리 페스티벌",
-   "event_type": "FESTIVAL",
-   "start": "2026-11-18",
-   "end": "2026-11-22",
-   "coord": {
-    "lat": 37.572602860810186,
-    "lng": 126.97691639601517
-   },
-   "address": "서울 광화문광장",
-   "region": "서울",
-   "collected_at": "2026-11-21T09:55:56.352602+09:00"
-  },
-  {
    "event_id": "evx-353a4bb5fe7759f1",
    "name": "수성국제비엔날레",
    "event_type": "EXHIBITION",
@@ -4359,20 +3865,6 @@
     "lng": 128.595356835249
    },
    "address": "강원 고성군 죽왕면 오호항과 죽왕수협 앞 주차장 일원",
-   "region": "강원",
-   "collected_at": "2026-11-21T09:55:56.352602+09:00"
-  },
-  {
-   "event_id": "evx-21c36abe46075e05",
-   "name": "묵호 도째비페스타",
-   "event_type": "FESTIVAL",
-   "start": "2026-11-21",
-   "end": "2026-11-22",
-   "coord": {
-    "lat": 37.5497974287221,
-    "lng": 129.11239125626
-   },
-   "address": "강원 동해시 묵호항 일원",
    "region": "강원",
    "collected_at": "2026-11-21T09:55:56.352602+09:00"
   },
@@ -4441,34 +3933,6 @@
    },
    "address": "전라남도 완도군 청산면 국화리 일대 슬로길 9코스",
    "region": "전남",
-   "collected_at": "2026-11-21T09:55:56.352602+09:00"
-  },
-  {
-   "event_id": "evx-4a563052ff7d9c61",
-   "name": "2026 제주감귤박람회",
-   "event_type": "EXHIBITION",
-   "start": "2026-11-20",
-   "end": "2026-11-22",
-   "coord": {
-    "lat": 33.2881546,
-    "lng": 126.607075
-   },
-   "address": "서귀포농업기술센터 일원 (제주특별자치도 서귀포시 남원읍 중산간동로 7413)",
-   "region": "제주",
-   "collected_at": "2026-11-21T09:55:56.352602+09:00"
-  },
-  {
-   "event_id": "evx-bb90fc25bf8684b8",
-   "name": "2026 제주교육문화예술축제",
-   "event_type": "FESTIVAL",
-   "start": "2026-11-20",
-   "end": "2026-11-22",
-   "coord": {
-    "lat": 33.5009702005378,
-    "lng": 126.540969345292
-   },
-   "address": "제주학생문화원",
-   "region": "제주",
    "collected_at": "2026-11-21T09:55:56.352602+09:00"
   },
   {
@@ -4581,31 +4045,6 @@
    "collected_at": "2026-11-21T18:50:06.515133+09:00"
   },
   {
-   "event_id": "evx-9f53c390241eff7e",
-   "name": "2026 태국사 음악회",
-   "event_type": "PERFORMANCE",
-   "start": "2026-11-22",
-   "end": "2026-11-22",
-   "coord": null,
-   "address": "충남 태안군 근흥면 안흥진성 태국사",
-   "region": "충남",
-   "collected_at": "2026-11-21T18:50:06.515133+09:00"
-  },
-  {
-   "event_id": "evx-0e1bd53c25bf759d",
-   "name": "제주감귤박람회",
-   "event_type": "EXHIBITION",
-   "start": "2026-11-19",
-   "end": "2026-11-22",
-   "coord": {
-    "lat": 33.2881546,
-    "lng": 126.607075
-   },
-   "address": "제주특별자치도 서귀포시 남원읍 중산간동로 7413 (서귀포농업기술센터 일원)",
-   "region": "제주",
-   "collected_at": "2026-11-21T18:50:06.515133+09:00"
-  },
-  {
    "event_id": "evx-e6d9b2518eab9201",
    "name": "2026 제주 국가유산 방문의 해",
    "event_type": "OTHER",
@@ -4667,20 +4106,6 @@
    "collected_at": "2026-11-22T04:40:23.324622+09:00"
   },
   {
-   "event_id": "evx-c9041aa3f283dac4",
-   "name": "2026 부산 11월 축제 총정리 행사 — 지스타 2026",
-   "event_type": "EXHIBITION",
-   "start": "2026-11-19",
-   "end": "2026-11-22",
-   "coord": {
-    "lat": 35.1691716212143,
-    "lng": 129.13625616255
-   },
-   "address": "부산 벡스코",
-   "region": "부산",
-   "collected_at": "2026-11-22T04:40:23.324622+09:00"
-  },
-  {
    "event_id": "evx-0918fbc1c683773a",
    "name": "제13회 해운대 빛축제",
    "event_type": "FESTIVAL",
@@ -4692,20 +4117,6 @@
    },
    "address": "부산 해운대구 수영강변대로 120 일원",
    "region": "부산",
-   "collected_at": "2026-11-22T04:40:23.324622+09:00"
-  },
-  {
-   "event_id": "evx-0dde788ba34830c9",
-   "name": "세종보헤미안뮤직페스티벌",
-   "event_type": "FESTIVAL",
-   "start": "2026-11-21",
-   "end": "2026-11-22",
-   "coord": {
-    "lat": 36.4921101494246,
-    "lng": 127.274541521139
-   },
-   "address": "세종특별자치시 세종중앙공원 도시축제마당",
-   "region": "세종",
    "collected_at": "2026-11-22T04:40:23.324622+09:00"
   },
   {
@@ -4773,17 +4184,6 @@
    "collected_at": "2026-11-22T04:40:23.324622+09:00"
   },
   {
-   "event_id": "evx-90a4e5cc3e25c28a",
-   "name": "포항 해병대문화축제",
-   "event_type": "FESTIVAL",
-   "start": "2026-11-20",
-   "end": "2026-11-22",
-   "coord": null,
-   "address": null,
-   "region": "경북",
-   "collected_at": "2026-11-22T04:40:23.324622+09:00"
-  },
-  {
    "event_id": "evx-942337c0ccdda170",
    "name": "2026 전북특별자치도 임실 산타축제",
    "event_type": "FESTIVAL",
@@ -4809,31 +4209,6 @@
    },
    "address": "전북 익산시 (상세 주소 스니펫 미기재)",
    "region": "전북",
-   "collected_at": "2026-11-22T04:40:23.324622+09:00"
-  },
-  {
-   "event_id": "evx-d318423e1dde9f53",
-   "name": "2026 제주감귤박람회",
-   "event_type": "FESTIVAL",
-   "start": "2026-11-21",
-   "end": "2026-11-22",
-   "coord": {
-    "lat": 33.2881546,
-    "lng": 126.607075
-   },
-   "address": "서귀포농업기술센터 일원 (제주특별자치도 서귀포시 남원읍 중산간동로 7413)",
-   "region": "제주",
-   "collected_at": "2026-11-22T04:40:23.324622+09:00"
-  },
-  {
-   "event_id": "evx-6fd5c19887a785ef",
-   "name": "제주 교육문화예술축제",
-   "event_type": "FESTIVAL",
-   "start": "2026-11-21",
-   "end": "2026-11-22",
-   "coord": null,
-   "address": null,
-   "region": "제주",
    "collected_at": "2026-11-22T04:40:23.324622+09:00"
   },
   {
