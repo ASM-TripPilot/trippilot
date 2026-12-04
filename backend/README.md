@@ -1,37 +1,54 @@
-# trippilot-backend
+# TripPilot 백엔드
 
-TripPilot 백엔드 (Spring Boot + Kotlin · PostgreSQL 모듈러 모놀리스).
+TripPilot의 API 서버입니다. Kotlin과 Spring Boot로 만든 모듈러 모놀리스이고 데이터베이스는 PostgreSQL을 씁니다. 서비스 소개는 [루트 README](../README.md)에 있습니다.
 
-- 설계 정본(문서 레포): [ASM-TripPilot/TripPilot](https://github.com/ASM-TripPilot/TripPilot)
-- 로컬 설계 산출물: `docs/design/`
-  - `TripPilot-백엔드-우선순위-로드맵.md`
-  - `U1-DB스키마-설계.md`
-  - `U1-API-설계.md`
+## 구조
 
-## 스택
+| 경로 | 내용 |
+|---|---|
+| `app/` | 모듈을 묶어 실행하는 Spring Boot 애플리케이션, Flyway 마이그레이션 |
+| `common/core` | 도메인 이벤트 버스, 트랜잭셔널 아웃박스 |
+| `common/security` | JWT 검증, 인증 필터 |
+| `common/test-support` | Testcontainers 통합 테스트 지원 |
+| `modules/` | 기능 모듈 17개 |
 
-- Kotlin · Spring Boot · PostgreSQL · Flyway(SQL-first, forward-only) · Gradle(Kotlin DSL, 멀티모듈)
-- 테스트: Kotest(+kotest-property) · MockK · Testcontainers · ArchUnit/Konsist
+기능 모듈은 accommodation-search, affiliate-link, archive, assistant, auth, change-log, itinerary-generation, itinerary-recalculation, moderation, notification, place-data, planb-detection, profile, reflection, saved-accommodation, trip, weather-context입니다. 목록은 `settings.gradle.kts`에서 관리합니다.
 
-**버전은 여기 적지 않는다** — 정본은 `gradle/libs.versions.toml`(라이브러리·플러그인), `build.gradle.kts`(JDK 툴체인), `gradle/wrapper/gradle-wrapper.properties`(Gradle). 산문에 박아 두면 반드시 낡는다.
+모듈은 `api`, `application`, `domain`, `adapter` 계층으로 나뉘고, 다른 모듈의 코드는 `api`만 참조할 수 있습니다. ArchUnit과 Konsist 테스트가 빌드할 때 이 규칙을 검사합니다.
 
-## 모듈 구조
+설계 문서는 `docs/design/`에 있습니다.
 
+- `TripPilot-백엔드-우선순위-로드맵.md`
+- `U1-DB스키마-설계.md`
+- `U1-API-설계.md`
+- `openapi.yaml` (API 명세)
+
+## 기술 스택
+
+- Kotlin, Spring Boot, PostgreSQL, Flyway, Gradle(Kotlin DSL 멀티모듈)
+- 테스트: Kotest, MockK, Testcontainers, ArchUnit, Konsist
+
+라이브러리 버전은 `gradle/libs.versions.toml`에서 관리합니다.
+
+## 실행
+
+자세한 내용은 [로컬 개발 컨테이너 가이드](../docs/guides/로컬-개발-컨테이너.md)에 있습니다. `.env` 값은 팀 볼트에서 받습니다.
+
+```sh
+# 레포 루트에서 PostgreSQL, Redis, 백엔드를 컨테이너로 실행
+cp .env.example .env
+docker compose --profile backend up -d
 ```
-app/                 Spring Boot 조립 (유일한 부트 앱) · Flyway 마이그레이션(`V*.sql` + 재실행 `R__*.sql`)
-common/core          도메인 이벤트 버스 · 트랜잭셔널 아웃박스
-common/security      JWT 검증 · 인증 필터
-common/test-support  Testcontainers 기반 통합테스트 지원
-modules/             기능 모듈 — accommodation-search · archive · auth · change-log ·
-                     itinerary-generation · itinerary-recalculation · moderation · notification ·
-                     place-data · planb-detection · profile · reflection · saved-accommodation ·
-                     trip · weather-context  (정본은 `settings.gradle.kts`)
+
+백엔드를 호스트에서 띄우려면 JDK 25가 필요합니다.
+
+```sh
+# 레포 루트에서 PostgreSQL, Redis만 실행
+docker compose up -d
+
+cd backend
+./gradlew :app:bootRun
+
+# 테스트 (Testcontainers가 PostgreSQL을 띄웁니다)
+./gradlew test
 ```
-
-모듈 층은 `api / application / domain / adapter` 이며, **다른 모듈은 `api` 만 의존**한다
-(Konsist·ArchUnit 이 빌드에서 강제).
-
-## 상태
-
-구현 중. 기능 모듈들이 동작하고 통합·속성 테스트가 붙어 있다. **문서와 코드가 어긋나면 코드가 정본이다.**
-현재 규모가 궁금하면 세지 말고 물어라 — `ls modules/` · `ls app/src/main/resources/db/migration/` · `./gradlew test`.
