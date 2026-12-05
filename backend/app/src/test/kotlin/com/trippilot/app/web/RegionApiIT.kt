@@ -167,7 +167,11 @@ class RegionApiIT : AbstractPostgresIntegrationTest() {
             INSERT INTO poi (poi_id, name_ko, lat, lng, category, region, region_code,
                              data_status, source, created_at, updated_at)
             VALUES (gen_random_uuid(), '좁힘 테스트', 37.6971, 127.8888, '자연', '홍천군', '51720', 'ACTIVE', 'MANUAL', now(), now()),
-                   (gen_random_uuid(), '좁힘 테스트', 37.6971, 127.8888, '자연', '홍천군', '51720', 'CLOSED', 'MANUAL', now(), now())
+                   (gen_random_uuid(), '좁힘 테스트', 37.6971, 127.8888, '자연', '홍천군', '51720', 'CLOSED', 'MANUAL', now(), now()),
+                   -- 아래 셋이 없으면 그 코드의 직접 집계가 0 이라 단언이 0 = 0 으로 공허해진다
+                   (gen_random_uuid(), '좁힘 테스트', 33.4996, 126.5312, '자연', '제주시', '50110', 'ACTIVE', 'MANUAL', now(), now()),
+                   (gen_random_uuid(), '좁힘 테스트', 37.4295, 127.2550, '자연', '광주시', '41610', 'ACTIVE', 'MANUAL', now(), now()),
+                   (gen_random_uuid(), '좁힘 테스트', 35.1595, 126.8526, '자연', '광주', '12330', 'ACTIVE', 'MANUAL', now(), now())
             """.trimIndent(),
         )
         try {
@@ -176,6 +180,7 @@ class RegionApiIT : AbstractPostgresIntegrationTest() {
             )!!
             coverageOf("홍천군") shouldBe direct("51720")
             coverageOf("강원특별자치도") shouldBe direct("51")
+            listOf("50110", "41610", "12").forEach { (direct(it) > 0) shouldBe true }
             fun nameOf(code: String) = jdbc.queryForObject("SELECT name FROM region WHERE region_code = ?", String::class.java, code)!!
             // `제주` = 시도 50 과 그 안 제주시 50110 이 같이 잡힌다 → 덮인 50110 은 빼고 시도 접두 한 번으로 센다
             val jeju = call("/api/v1/regions?q=제주", newToken()).second
