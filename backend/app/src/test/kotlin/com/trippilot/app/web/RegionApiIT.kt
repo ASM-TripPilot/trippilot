@@ -156,6 +156,42 @@ class RegionApiIT : AbstractPostgresIntegrationTest() {
     private fun coverageOf(name: String): Int =
         call("/api/v1/regions?q=$name", newToken()).second.rowOf(name)["poiCount"].asInt()
 
+    /**
+     * 찾은 지역만 센다 — 좁혀 센 값이 DB 를 직접 센 값과 같아야 한다. 시도는 그 안 시군구까지 접혀야 하고
+     * (`강원` 은 시도 한 줄만 잡혀도 51xxx 전부), 시군구만 잡힌 검색은 그 코드만 센다.
+     */
+    @Test
+    fun `좁혀 센 커버리지가 전체를 센 값과 같다 - 시도와 시군구`() {
+        jdbc.update(
+            """
+            INSERT INTO poi (poi_id, name_ko, lat, lng, category, region, region_code,
+                             data_status, source, created_at, updated_at)
+            VALUES (gen_random_uuid(), '좁힘 테스트', 37.6971, 127.8888, '자연', '홍천군', '51720', 'ACTIVE', 'MANUAL', now(), now()),
+                   (gen_random_uuid(), '좁힘 테스트', 37.6971, 127.8888, '자연', '홍천군', '51720', 'CLOSED', 'MANUAL', now(), now())
+            """.trimIndent(),
+        )
+        try {
+            fun direct(prefix: String) = jdbc.queryForObject(
+                "SELECT count(*) FROM poi WHERE data_status = 'ACTIVE' AND region_code LIKE ?", Int::class.java, "$prefix%",
+            )!!
+            coverageOf("홍천군") shouldBe direct("51720")
+            coverageOf("강원특별자치도") shouldBe direct("51")
+            fun nameOf(code: String) = jdbc.queryForObject("SELECT name FROM region WHERE region_code = ?", String::class.java, code)!!
+            // `제주` = 시도 50 과 그 안 제주시 50110 이 같이 잡힌다 → 덮인 50110 은 빼고 시도 접두 한 번으로 센다
+            val jeju = call("/api/v1/regions?q=제주", newToken()).second
+            jeju.rowOf(nameOf("50"))["poiCount"].asInt() shouldBe direct("50")
+            jeju.rowOf(nameOf("50110"))["poiCount"].asInt() shouldBe direct("50110")
+            // `광주` = 시도와 다른 시도의 시군구(경기 광주시 41610)가 섞인다 → 시도·시군구 두 쿼리가 다 나간다
+            val gwangju = call("/api/v1/regions?q=광주", newToken()).second
+            gwangju.rowOf(nameOf("41610"))["poiCount"].asInt() shouldBe direct("41610")
+            val sidoRows = (0 until gwangju.size()).map { gwangju[it] }.filter { it["regionCode"].asText().length == 2 }
+            (sidoRows.size > 0) shouldBe true // 시도가 안 잡히면 아래 단언이 빈 채로 통과한다
+            sidoRows.forEach { it["poiCount"].asInt() shouldBe direct(it["regionCode"].asText()) }
+        } finally {
+            jdbc.update("DELETE FROM poi WHERE name_ko = '좁힘 테스트'")
+        }
+    }
+
     /** 화면이 시도로 묶어 보여준다 — 같은 시도가 흩어져 오면 묶음이 여러 번 열린다. */
     @Test
     fun `같은 시도끼리 붙어 오고 시도가 그 앞에 선다`() {
