@@ -147,8 +147,8 @@ class ItineraryRepositoryAdapter(
         }
     }
 
-    /** **읽기는 방어적으로** — 형태가 바뀌면 옛 행 조회가 영구히 깨진다. 깨진 한 건만 버린다. */
-    private fun List<Map<String, Any>>.toAlternatives(): List<SlotAlternative> = mapNotNull { row ->
+    /** **읽기는 방어적으로** — 형태가 바뀌면 옛 행 조회가 영구히 깨진다. 깨진 한 건(객체가 아닌 원소 포함)만 버린다. */
+    private fun List<Any?>.toAlternatives(): List<SlotAlternative> = filterIsInstance<Map<*, *>>().mapNotNull { row ->
         val id = runCatching { UUID.fromString(row["poiId"] as? String) }.getOrNull() ?: return@mapNotNull null
         val rationale = row["rationale"] as? String ?: return@mapNotNull null
         SlotAlternative(id, rationale, row["distanceRange"] as? String)
@@ -156,9 +156,9 @@ class ItineraryRepositoryAdapter(
 
     /**
      * jsonb → 미배치 보고. **읽기는 방어적으로** — 형태가 바뀌면 옛 행 조회가 영구히 깨진다.
-     * 모르는 사유·깨진 id 는 그 한 건만 버린다(candidates_summary 읽기와 같은 태도).
+     * 모르는 사유·깨진 id·객체가 아닌 원소는 그 한 건만 버린다(candidates_summary 읽기와 같은 태도).
      */
-    private fun List<Map<String, Any>>.toUnplaced(): List<UnplacedMustVisit> = mapNotNull { row ->
+    private fun List<Any?>.toUnplaced(): List<UnplacedMustVisit> = filterIsInstance<Map<*, *>>().mapNotNull { row ->
         val id = runCatching { UUID.fromString(row["poiId"] as? String) }.getOrNull() ?: return@mapNotNull null
         val reason = runCatching { UnplacedReason.valueOf(row["reasonCode"] as? String ?: "") }
             .getOrElse { UnplacedReason.UNKNOWN }
