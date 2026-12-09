@@ -98,10 +98,12 @@ class PlaceSearchQueryPlanIT : AbstractPostgresIntegrationTest() {
                     }
                 }
             } finally {
-                conn.rollback()
-                conn.autoCommit = true
-                // 남은 행 수 추정치를 실제 값으로 되돌린다. 실패해도 삼킨다 — 앞선 예외(진짜 원인)를 가리지 않게.
-                runCatching { conn.createStatement().use { it.execute("ANALYZE app.poi") } }
+                // 롤백 뒤 남은 행 수 추정치를 실제 값으로 되돌린다. 정리가 실패해도(연결 끊김 등) 삼킨다 — 앞선 예외(진짜 원인)를 가리지 않게.
+                runCatching {
+                    conn.rollback()
+                    conn.autoCommit = true
+                    conn.createStatement().use { it.execute("ANALYZE app.poi") }
+                }
             }
         }
     }
