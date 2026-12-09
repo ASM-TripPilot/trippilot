@@ -2,6 +2,7 @@ package com.trippilot.app.web
 
 import com.fasterxml.jackson.databind.JsonNode
 import com.fasterxml.jackson.databind.ObjectMapper
+import com.trippilot.archive.application.AutoVisitService
 import com.trippilot.archive.domain.CheckSource
 import com.trippilot.archive.domain.VisitCheck
 import com.trippilot.archive.domain.VisitCheckRepository
@@ -65,6 +66,16 @@ class TripRecordEndpointsApiIT : AbstractPostgresIntegrationTest() {
         return res.statusCode.value() to parsed
     }
 
+    /**
+     * 400 이 **어느 칸 때문에** 났는지 — 이 앱은 검증 실패든 본문 파싱 실패든 같은 VALIDATION_ERROR 400 을 낸다.
+     * 상태코드만 보면 의도와 다른 이유(예: enum 오타로 파싱 실패)로 난 400 에도 초록이 된다. 파싱 실패는 fields 가 없다.
+     */
+    private fun invalidFields(res: Pair<Int, JsonNode>): List<String>? {
+        res.first shouldBe 400
+        val fields = res.second["error"]["fields"] ?: return null
+        return if (fields.isNull) null else (0 until fields.size()).map { fields[it]["field"].asText() }
+    }
+
     private fun newAccount(): Pair<UUID, String> {
         val account = accounts.save(Account.registerViaSocial(null, AgeMethod.SELF_DECLARED, null, now))
         return account.id.value to accessTokenIssuer.issue(account.id.value.toString()).value
@@ -122,8 +133,8 @@ class TripRecordEndpointsApiIT : AbstractPostgresIntegrationTest() {
         val tripId = newTrip(accountId)
         val base = "/api/v1/trips/$tripId/visits/${newVisit(tripId)}"
 
-        call(HttpMethod.POST, "$base/photos", bearer, mapOf("localAssetId" to " ", "deviceId" to "device-1")).first shouldBe 400
-        call(HttpMethod.PUT, "$base/memo", bearer, mapOf("text" to "")).first shouldBe 400
+        invalidFields(call(HttpMethod.POST, "$base/photos", bearer, mapOf("localAssetId" to " ", "deviceId" to "device-1"))) shouldBe listOf("localAssetId")
+        invalidFields(call(HttpMethod.PUT, "$base/memo", bearer, mapOf("text" to ""))) shouldBe listOf("text")
     }
 
     @Test
@@ -186,9 +197,9 @@ class TripRecordEndpointsApiIT : AbstractPostgresIntegrationTest() {
         grantRouteConsent(accountId) // 동의가 없으면 409 가 먼저 나서 검증 경로를 못 본다
         val path = "/api/v1/trips/$tripId/routes/2026-08-11"
 
-        call(HttpMethod.PUT, path, bearer, """{"segments":[null],"distanceM":10,"rawPointCount":1}""").first shouldBe 400
-        call(HttpMethod.PUT, path, bearer, """{"segments":["abc"],"rawPointCount":1}""").first shouldBe 400
-        call(HttpMethod.PUT, path, bearer, """{"distanceM":10,"rawPointCount":1}""").first shouldBe 400
+        invalidFields(call(HttpMethod.PUT, path, bearer, """{"segments":[null],"distanceM":10,"rawPointCount":1}""")) shouldBe listOf("segments")
+        invalidFields(call(HttpMethod.PUT, path, bearer, """{"segments":["abc"],"rawPointCount":1}""")) shouldBe listOf("distanceM")
+        invalidFields(call(HttpMethod.PUT, path, bearer, """{"distanceM":10,"rawPointCount":1}""")) shouldBe listOf("segments")
     }
 
     // ── 자동 방문 기록 ─────────────────────────────────────────────
@@ -199,12 +210,19 @@ class TripRecordEndpointsApiIT : AbstractPostgresIntegrationTest() {
         val tripId = newTrip(accountId)
         val path = "/api/v1/trips/$tripId/visits/auto-events"
 
-        call(HttpMethod.POST, path, bearer, """{}""").first shouldBe 400
-        call(HttpMethod.POST, path, bearer, """{"events":[null]}""").first shouldBe 400
-        call(
-            HttpMethod.POST, path, bearer,
-            """{"events":[{"kind":"ARRIVAL","slotKey":"2026-08-11#x","poiId":"${UUID.randomUUID()}","occurredAt":"2026-08-11T02:00:00Z"}]}""",
-        ).first shouldBe 400
+        invalidFields(call(HttpMethod.POST, path, bearer, """{}""")) shouldBe listOf("events")
+        invalidFields(call(HttpMethod.POST, path, bearer, """{"events":[null]}""")) shouldBe listOf("events")
+        // 종류는 계약 값(ARRIVE) — 오타면 파싱에서 먼저 400 이 나 eventId 검증을 지나지 못한다
+        invalidFields(
+            call(
+                HttpMethod.POST, path, bearer,
+                """{"events":[{"kind":"ARRIVE","slotKey":"2026-08-11#x","poiId":"${UUID.randomUUID()}","occurredAt":"2026-08-11T02:00:00Z"}]}""",
+            ),
+        ) shouldBe listOf("events[0].eventId")
+        // 한 번에 받는 상한(MAX_BATCH) 초과
+        val event = """{"eventId":"%s","kind":"ARRIVE","slotKey":"2026-08-11#x","poiId":"${UUID.randomUUID()}","occurredAt":"2026-08-11T02:00:00Z"}"""
+        val tooMany = (1..AutoVisitService.MAX_BATCH + 1).joinToString(",", "[", "]") { event.format(UUID.randomUUID()) }
+        invalidFields(call(HttpMethod.POST, path, bearer, """{"events":$tooMany}""")) shouldBe listOf("events")
     }
 
     @Test
@@ -231,13 +249,15 @@ class TripRecordEndpointsApiIT : AbstractPostgresIntegrationTest() {
         body["platform"].asText() shouldBe "IOS"
         body["osPermission"].asText() shouldBe "GRANTED"
         body.has("token") shouldBe false
+        body.has("deliverable") shouldBe true // 계약 required
     }
 
     @Test
     fun `푸시 토큰 등록의 빈 토큰·빠진 플랫폼은 400 이다`() {
         val (_, bearer) = newAccount()
 
-        call(HttpMethod.POST, "/api/v1/me/push-tokens", bearer, mapOf("token" to "", "platform" to "IOS")).first shouldBe 400
-        call(HttpMethod.POST, "/api/v1/me/push-tokens", bearer, """{"token":"ExponentPushToken[x]"}""").first shouldBe 400
+        invalidFields(call(HttpMethod.POST, "/api/v1/me/push-tokens", bearer, mapOf("token" to "", "platform" to "IOS"))) shouldBe listOf("token")
+        // platform 은 Kotlin 비널 인자라 본문 파싱에서 막힌다(그것 말고 막는 장치가 없다) — 그래서 fields 가 없다
+        invalidFields(call(HttpMethod.POST, "/api/v1/me/push-tokens", bearer, """{"token":"ExponentPushToken[x]"}""")) shouldBe null
     }
 }
