@@ -21,14 +21,15 @@ import java.sql.DriverManager
  *   대체 경로(조건은 Filter)를 고른다 — 이름만 보면 그것도 통과한다. 의도한 조건이 인덱스 조건으로 걸렸는지가 "탈 수 있는 모양"의 증거다
  * - **대상 인덱스 하나만 남긴다**: poi 의 부분 인덱스는 전부 `WHERE ACTIVE` 라, 순차 스캔을 끄면 플래너가 상관없는 인덱스를
  *   통째로 훑는 길을 고르기도 한다(실측). 그래서 트랜잭션 안에서 나머지 인덱스를 지우고(합성 장소 6천 건 + ANALYZE 로 규모도 맞춘다)
- *   계획을 받은 뒤 **롤백**한다 — 다른 테스트에 흔적이 없다(테스트는 한 JVM 에서 순서대로 돈다, maxParallelForks = 1).
+ *   계획을 받은 뒤 **롤백**한다. 데이터·인덱스·통계(pg_statistic)는 돌아오지만 ANALYZE 가 제자리 갱신하는 `pg_class` 행 수 추정치와
+ *   죽은 튜플은 남는다(PG16 실측) — 그래서 롤백 뒤 커밋 연결로 ANALYZE 를 한 번 더 돌려 추정치를 되돌린다. 결과 값엔 영향이 없고
+ *   계획에만 영향이다. 테스트는 한 JVM 에서 순서대로 돈다(maxParallelForks = 1).
  *   재는 건 속도가 아니라 모양이다
  * - **일반 계획(generic plan)으로** 본다: JDBC 는 같은 문장을 다섯 번 넘게 부르면 서버 준비문으로 바꾸고, 그때는 값을 모르는
  *   계획을 쓴다. 조건을 `(짧으면 통과 or 바이그램)` 처럼 섞으면 그 계획에서 인덱스를 못 쓴다(쿼리를 여섯으로 나눈 이유)
  */
 @SpringBootTest
 class PlaceSearchQueryPlanIT : AbstractPostgresIntegrationTest() {
-
 
     private fun sqlOf(method: String): String =
         PoiJpaRepository::class.java.methods.single { it.name == method }.getAnnotation(Query::class.java).value
@@ -77,6 +78,8 @@ class PlaceSearchQueryPlanIT : AbstractPostgresIntegrationTest() {
                         FROM generate_series(1, 6000) AS i
                         """.trimIndent(),
                     )
+                    // 잠금 대기를 무한이 아니라 실패로 끝낸다(어딘가 트랜잭션을 연 채 쉬는 연결이 poi 를 쥐고 있으면 DROP INDEX 가 끝없이 기다린다)
+                    st.execute("SET LOCAL lock_timeout = '5s'")
                     // 제약이 아닌 poi 인덱스 중 대상 하나만 남긴다(PK·유일 제약 인덱스는 조건 컬럼과 무관하다)
                     val others = st.executeQuery(
                         """
@@ -96,6 +99,8 @@ class PlaceSearchQueryPlanIT : AbstractPostgresIntegrationTest() {
                 }
             } finally {
                 conn.rollback()
+                conn.autoCommit = true
+                conn.createStatement().use { it.execute("ANALYZE app.poi") } // 남은 행 수 추정치를 실제 값으로 되돌린다
             }
         }
     }
@@ -129,6 +134,13 @@ class PlaceSearchQueryPlanIT : AbstractPostgresIntegrationTest() {
         indexConds(genericPlan("countActiveInSigungus", SIGUNGU_INDEX)) shouldContain SIGUNGU_COND
     }
 
+    /** 코드가 여럿이면 Hibernate 가 `in ($1, $2, …)` 로 펼치고 PG 는 `= ANY(ARRAY[…])` 로 계획한다 — 그 모양도 인덱스 조건이어야 한다. */
+    @Test
+    fun `찾은 지역 코드가 여럿이어도 같은 인덱스 조건으로 좁힌다`() {
+        indexConds(genericPlan("countActiveInSidos", SIDO_INDEX) { it.replace("(:sidos)", "(:sidos, '11')") }) shouldContain SIDO_COND
+        indexConds(genericPlan("countActiveInSigungus", SIGUNGU_INDEX) { it.replace("(:codes)", "(:codes, '11110')") }) shouldContain "region_code)::text = ANY"
+    }
+
     /**
      * 대조군 — 이 장치가 **퇴보를 실제로 잡는지**. 시도 조건을 예전 모양(`substring(region_code, 1, 2)`)으로 되돌리면
      * 인덱스 조건에서 사라져야 한다. 이게 통과(=조건이 남음)하면 위 단언들이 공허하다는 뜻이다.
@@ -140,5 +152,18 @@ class PlaceSearchQueryPlanIT : AbstractPostgresIntegrationTest() {
         )
         regressed shouldNotContain SIDO_COND
         regressed shouldNotContain "substring"
+    }
+
+    /** 대조군 — 바이그램을 `(짧으면 통과 or 바이그램)` 으로 섞으면 일반 계획에서 인덱스로 좁히지 못한다(쿼리를 여섯으로 나눈 이유). */
+    @Test
+    fun `대조군 - 바이그램 조건을 짧은 검색어 통과와 or 로 섞으면 인덱스 조건에서 사라진다`() {
+        val bigram = "poi_name_bigrams(p.name_ko) @> poi_name_bigrams(:q)"
+        val regressed = indexConds(
+            genericPlan("findActiveByBigrams", BIGRAM_INDEX) {
+                check(bigram in it) { "프로덕션 바이그램 조건 글자가 바뀌었다 — 대조군을 다시 맞출 것" }
+                it.replace(bigram, "(char_length(:q) < 2 or $bigram)")
+            },
+        )
+        regressed shouldNotContain BIGRAM_COND
     }
 }
