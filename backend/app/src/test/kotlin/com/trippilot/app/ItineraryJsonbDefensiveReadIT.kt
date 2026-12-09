@@ -164,9 +164,14 @@ class ItineraryJsonbDefensiveReadIT : AbstractPostgresIntegrationTest() {
             "UPDATE itinerary SET unplaced_must_visits = ?::jsonb WHERE itinerary_id = ?",
             """[3,{"poiId":"$un","reasonCode":"OUT_OF_RANGE"}]""", saved.itineraryId,
         )
+        jdbc.update(
+            "UPDATE itinerary SET degradations = ?::jsonb WHERE itinerary_id = ?",
+            """["PREFERENCE_TIMEOUT",{"x":1},null]""", saved.itineraryId,
+        )
 
         val read = read(tripId)
         read.days.single().slots.single().alternatives shouldBe listOf(SlotAlternative(alt, "살아남는 후보", null))
         read.unplacedMustVisits shouldBe listOf(UnplacedMustVisit(un, UnplacedReason.OUT_OF_RANGE))
+        read.scoring.degradations shouldBe listOf("PREFERENCE_TIMEOUT")
     }
 }

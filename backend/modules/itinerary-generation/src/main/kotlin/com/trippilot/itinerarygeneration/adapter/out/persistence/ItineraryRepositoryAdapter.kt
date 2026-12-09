@@ -119,7 +119,7 @@ class ItineraryRepositoryAdapter(
             domainDays, createdAt, updatedAt,
             candidatesSummary?.toSummary(),
             unplacedMustVisits.toUnplaced(),
-            ScoringSignal(scoringMode?.let(ScoringMode::valueOf), degradations),
+            ScoringSignal(scoringMode?.let(ScoringMode::valueOf), degradations.filterIsInstance<String>()),
         )
     }
 

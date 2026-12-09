@@ -38,7 +38,7 @@ class ItineraryEntity(
     // 취향 점수 신호(V2.83 · TRIP-1173). null = 모름. 강등 코드는 문자열 배열(빈 배열 = 강등 없음 또는 모름).
     @Column(name = "scoring_mode") var scoringMode: String?,
     @JdbcTypeCode(SqlTypes.JSON)
-    @Column(name = "degradations") var degradations: List<String>,
+    @Column(name = "degradations") var degradations: List<Any?>, // 원소 타입을 박지 않는다 — 객체 원소 하나가 조회 전체를 깨뜨린다(위 두 칸과 같은 이유)
 )
 
 /** itinerary_day(V2.7). 일자별. */
