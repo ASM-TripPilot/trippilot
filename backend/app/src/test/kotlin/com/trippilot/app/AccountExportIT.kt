@@ -171,6 +171,7 @@ class AccountExportIT : AbstractPostgresIntegrationTest() {
         pref["transportModes"] shouldBe listOf("도보")
         pref["foodTastes"] shouldBe listOf("한식")
         pref["pace"] shouldBe "느긋하게"
+        pref.containsKey("updatedAt") shouldBe true // 값은 DEFAULT now() 라 칸이 있는지만 본다
         // 남의 프로필은 그 계정 몫에만 — 취향은 없으니 null 로 나간다(칸을 지어내지 않는다)
         val theirRow = sectionItems(theirs, "profile").single()
         theirRow["nickname"] shouldBe "남닉" + theirs.toString().take(6)
