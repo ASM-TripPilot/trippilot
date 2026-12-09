@@ -100,7 +100,8 @@ class PlaceSearchQueryPlanIT : AbstractPostgresIntegrationTest() {
             } finally {
                 conn.rollback()
                 conn.autoCommit = true
-                conn.createStatement().use { it.execute("ANALYZE app.poi") } // 남은 행 수 추정치를 실제 값으로 되돌린다
+                // 남은 행 수 추정치를 실제 값으로 되돌린다. 실패해도 삼킨다 — 앞선 예외(진짜 원인)를 가리지 않게.
+                runCatching { conn.createStatement().use { it.execute("ANALYZE app.poi") } }
             }
         }
     }
@@ -137,8 +138,14 @@ class PlaceSearchQueryPlanIT : AbstractPostgresIntegrationTest() {
     /** 코드가 여럿이면 Hibernate 가 `in ($1, $2, …)` 로 펼치고 PG 는 `= ANY(ARRAY[…])` 로 계획한다 — 그 모양도 인덱스 조건이어야 한다. */
     @Test
     fun `찾은 지역 코드가 여럿이어도 같은 인덱스 조건으로 좁힌다`() {
-        indexConds(genericPlan("countActiveInSidos", SIDO_INDEX) { it.replace("(:sidos)", "(:sidos, '11')") }) shouldContain SIDO_COND
-        indexConds(genericPlan("countActiveInSigungus", SIGUNGU_INDEX) { it.replace("(:codes)", "(:codes, '11110')") }) shouldContain "region_code)::text = ANY"
+        fun twoOf(sql: String, param: String, extra: String): String {
+            check("($param)" in sql) { "프로덕션 쿼리의 ($param) 글자가 바뀌었다 — 시험을 다시 맞출 것" }
+            return sql.replace("($param)", "($param, '$extra')")
+        }
+        val sido = indexConds(genericPlan("countActiveInSidos", SIDO_INDEX) { twoOf(it, ":sidos", "11") })
+        sido shouldContain SIDO_COND
+        sido shouldContain "= ANY"
+        indexConds(genericPlan("countActiveInSigungus", SIGUNGU_INDEX) { twoOf(it, ":codes", "11110") }) shouldContain "region_code)::text = ANY"
     }
 
     /**
