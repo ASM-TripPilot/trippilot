@@ -23,4 +23,9 @@ export type GetStaysBrowseOutboundParams = {
   checkin?: string;
   checkout?: string;
   adults?: number;
+  /**
+   * 클릭이 나온 화면 이름(explore·search·itinerary·push …) — 클릭 행에만 남고 목적지 URL 에는 싣지 않는다. 어휘는 닫혀 있지 않다. `^[a-z0-9_-]{1,30}$`(대소문자·앞뒤 공백은 접는다)이 아니면 **400 이 아니라** 버려지고 이동은 그대로다.
+   * @maxLength 30
+   */
+  src?: string;
 };

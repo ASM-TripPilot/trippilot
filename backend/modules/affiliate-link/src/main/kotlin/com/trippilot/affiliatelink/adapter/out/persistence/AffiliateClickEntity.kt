@@ -26,6 +26,7 @@ class AffiliateClickEntity(
     @Column(name = "clicked_at") var clickedAt: Instant,
     // 칸 2(포스트백 수신) 어휘 — domain-entities C5: NONE·RECEIVED. 지금은 전부 NONE.
     @Column(name = "postback_status") var postbackStatus: String,
+    @Column(name = "source") var source: String?,
 )
 
 interface AffiliateClickJpaRepository : JpaRepository<AffiliateClickEntity, UUID>
@@ -46,6 +47,7 @@ class AffiliateClickRepositoryAdapter(
                 adults = click.query.adults,
                 clickedAt = click.clickedAt,
                 postbackStatus = "NONE",
+                source = click.source,
             ),
         )
     }

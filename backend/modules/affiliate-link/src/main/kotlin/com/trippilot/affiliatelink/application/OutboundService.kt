@@ -31,11 +31,11 @@ class OutboundService(
     private val regions: RegionLookupFacade,
     private val clock: Clock,
 ) {
-    fun outbound(accountId: UUID?, stayId: String, query: OutboundQuery): OutboundLink {
+    fun outbound(accountId: UUID?, stayId: String, query: OutboundQuery, source: String? = null): OutboundLink {
         val name = stays.findName(stayId) ?: throw ResourceNotFound()
         val clickId = UUID.randomUUID()
         val link = deeplink.buildOutbound(OutboundStay(stayId, name), query, clickId)
-        record(clickId, accountId, stayId, link, query)
+        record(clickId, accountId, stayId, link, query, source)
         return link
     }
 
@@ -43,7 +43,13 @@ class OutboundService(
      * 지역 숙소 전체 보기 — OTA 의 지역 목록으로 보낸다(앱은 숙소 목록을 갖지 않는다).
      * 클릭의 stay_id 자리에는 `"REGION:{코드 또는 이름}"` 을 남긴다 — 숙소 클릭과 한 표에서 갈린다.
      */
-    fun regionOutbound(accountId: UUID?, regionCode: String?, regionName: String, query: OutboundQuery): OutboundLink {
+    fun regionOutbound(
+        accountId: UUID?,
+        regionCode: String?,
+        regionName: String,
+        query: OutboundQuery,
+        source: String? = null,
+    ): OutboundLink {
         val name = regionName.trim()
         val code = regionCode?.trim()?.takeIf { it.isNotEmpty() }
         // 지역 카탈로그에 있는 것만 받는다 — 익명·무제한 경로라 자유 문자열을 그대로 받으면 클릭 지표가 오염된다.
@@ -60,15 +66,24 @@ class OutboundService(
         }
         val clickId = UUID.randomUUID()
         val link = deeplink.buildRegionOutbound(OutboundRegion(code, name), query, clickId)
-        record(clickId, accountId, "$REGION_PREFIX${code ?: name}", link, query)
+        record(clickId, accountId, "$REGION_PREFIX${code ?: name}", link, query, source)
         return link
     }
 
-    private fun record(clickId: UUID, accountId: UUID?, stayId: String, link: OutboundLink, query: OutboundQuery) {
+    private fun record(
+        clickId: UUID,
+        accountId: UUID?,
+        stayId: String,
+        link: OutboundLink,
+        query: OutboundQuery,
+        source: String?,
+    ) {
+        // 출처는 모양이 맞을 때만 남긴다(V2.96) — 틀려도 400 이 아니다: 화면 이름 오타가 예약 버튼을 죽이면 안 된다.
+        val src = source?.trim()?.lowercase()?.takeIf { SOURCE.matches(it) }
         // 기록 실패가 이동을 막지 않는다 — 막으면 사용자에겐 "예약 버튼이 안 눌리는" 장애다.
         // 침묵도 아니다(INV-4): 에러 로그가 남고, 클릭 한 건 유실은 이동 실패보다 싸다.
         runCatching {
-            clicks.record(OutboundClick(clickId, accountId, stayId, link.vendor, query, clock.instant()))
+            clicks.record(OutboundClick(clickId, accountId, stayId, link.vendor, query, clock.instant(), src))
         }.onFailure { log.error("아웃바운드 클릭 기록 실패 — 이동은 계속한다. stayId={}", stayId, it) }
     }
 
@@ -77,5 +92,6 @@ class OutboundService(
         private const val REGION_PREFIX = "REGION:"
         private const val MAX_REGION_NAME = 40 // affiliate_click.stay_id(120) 안에 접두사와 함께 들어간다
         private val CODE = Regex("^[0-9]{2,10}$")
+        private val SOURCE = Regex("^[a-z0-9_-]{1,30}$") // V2.96 ck_affiliate_click_source_shape 와 같은 모양
     }
 }
