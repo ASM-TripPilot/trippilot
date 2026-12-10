@@ -33,11 +33,12 @@ class ItineraryEntity(
     @Column(name = "candidates_summary") var candidatesSummary: Map<String, Any>?,
     // 미배치 필수 방문지 보고(계약 M2). 빈 배열 = 전부 배치됨.
     @JdbcTypeCode(SqlTypes.JSON)
-    @Column(name = "unplaced_must_visits") var unplacedMustVisits: List<Map<String, Any>>,
+    // 원소 타입을 박지 않는다(List<Any?>) — 원소 하나가 객체가 아니면 역직렬화가 실패해 일정 조회 전체가 깨진다. 거르기는 어댑터.
+    @Column(name = "unplaced_must_visits") var unplacedMustVisits: List<Any?>,
     // 취향 점수 신호(V2.83 · TRIP-1173). null = 모름. 강등 코드는 문자열 배열(빈 배열 = 강등 없음 또는 모름).
     @Column(name = "scoring_mode") var scoringMode: String?,
     @JdbcTypeCode(SqlTypes.JSON)
-    @Column(name = "degradations") var degradations: List<String>,
+    @Column(name = "degradations") var degradations: List<Any?>, // 원소 타입을 박지 않는다 — 객체 원소 하나가 조회 전체를 깨뜨린다(위 두 칸과 같은 이유)
 )
 
 /** itinerary_day(V2.7). 일자별. */
@@ -70,7 +71,8 @@ class VisitSlotEntity(
     // 차선책 ≤2건(TRIP-873). Map 리스트로 jsonb 매핑 — 문자열로 선직렬화하면 이중 인코딩된다
     // (`unplacedMustVisits` 선례). 빈 목록이 기본이고 null 은 쓰지 않는다(DB 도 NOT NULL).
     @JdbcTypeCode(SqlTypes.JSON)
-    @Column(name = "alternatives") var alternatives: List<Map<String, Any>>,
+    // 원소 타입을 박지 않는다 — `unplacedMustVisits` 와 같은 이유(객체 아닌 원소 하나가 일정 조회 전체를 깨뜨린다).
+    @Column(name = "alternatives") var alternatives: List<Any?>,
     // 이 여행 전용 표시값(V2.93 · TRIP-1801). NULL = 덮어쓰기 없음.
     @Column(name = "display_name") var displayName: String? = null,
     @Column(name = "display_category") var displayCategory: String? = null,

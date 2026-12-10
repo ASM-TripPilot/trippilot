@@ -53,6 +53,7 @@ jobs:
           python -m unittest discover -s deploy/eks/chart/tests -v
           python -m unittest discover -s deploy/airflow -p "test_*.py" -v
           python -m unittest discover -s deploy/loadtest -p 'test_*.py' -v
+          python -m unittest discover -s deploy/vm -p 'test_*.py' -v
           for environment in dev prd; do
             helm lint --strict deploy/eks/chart -f "deploy/eks/chart/values-$environment.yaml" \
               --set images.backend.repository=example/backend,images.backend.tag=sha123 \
@@ -77,3 +78,9 @@ jobs:
           terraform init -backend=false -lockfile=readonly
           terraform validate
           terraform test
+      - name: Validate VM Terraform offline
+        working-directory: deploy/vm/terraform
+        run: |
+          terraform fmt -check
+          terraform init -backend=false -lockfile=readonly
+          terraform validate

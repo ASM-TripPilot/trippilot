@@ -154,6 +154,22 @@ class OutboundServiceTest : StringSpec({
         clicks.recorded shouldBe emptyList()
     }
 
+    "출처(src)는 클릭에 남는다 — 대소문자·앞뒤 공백은 접는다" {
+        val clicks = RecordingClicks()
+        svc(clicks).outbound(account, stayId, OutboundQuery(), source = " Itinerary ")
+        svc(clicks).regionOutbound(null, "11", "서울", OutboundQuery(), source = "push")
+        svc(clicks).outbound(account, stayId, OutboundQuery())
+        clicks.recorded.map { it.source } shouldBe listOf("itinerary", "push", null)
+    }
+
+    "모양이 틀린 출처는 버리고 이동은 그대로다 — 화면 이름 오타가 예약 버튼을 죽이지 않는다" {
+        val clicks = RecordingClicks()
+        listOf("", "  ", "a".repeat(31), "탐색", "x' or 1=1", "a b").forEach {
+            svc(clicks).outbound(account, stayId, OutboundQuery(), source = it).url shouldStartWith "https://www.google.com/"
+        }
+        clicks.recorded.map { it.source } shouldBe List(6) { null }
+    }
+
     "지역 이동도 기록 실패가 이동을 막지 않는다" {
         svc(BrokenClicks()).regionOutbound(null, "11", "서울", OutboundQuery()).url shouldStartWith "https://www.google.com/"
     }

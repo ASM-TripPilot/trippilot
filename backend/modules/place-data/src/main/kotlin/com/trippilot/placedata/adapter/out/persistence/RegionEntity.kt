@@ -109,9 +109,13 @@ class RegionCatalogAdapter(
     }
 
     override fun find(query: String?, level: RegionLevel?): List<Region> {
-        val counts = pois.countActiveByRegionCode()
-            .associate { (code, n) -> code as String to (n as Number).toInt() }
-        return jpa.search(escapeLike(query?.trim().orEmpty()), level?.name).map { it.toDomain(counts) }
+        val regions = jpa.search(escapeLike(query?.trim().orEmpty()), level?.name)
+        // 덮인 코드(시도가 이미 잡은 시군구)는 다시 세지 않는다 — 시도 접두 집계가 그 행을 이미 포함한다.
+        val (sidos, sigungus) = dropCoveredCodes(regions.map { it.regionCode }).partition { it.length == 2 }
+        val rows = (if (sidos.isEmpty()) emptyList() else pois.countActiveInSidos(sidos)) +
+            (if (sigungus.isEmpty()) emptyList() else pois.countActiveInSigungus(sigungus))
+        val counts = rows.associate { (code, n) -> code as String to (n as Number).toInt() }
+        return regions.map { it.toDomain(counts) }
     }
 
     /**
