@@ -641,6 +641,14 @@ paths:
         - { name: checkin, in: query, required: false, schema: { type: string, format: date } }
         - { name: checkout, in: query, required: false, schema: { type: string, format: date } }
         - { name: adults, in: query, required: false, schema: { type: integer } }
+        - name: src
+          in: query
+          required: false
+          schema: { type: string, maxLength: 30 }
+          example: itinerary
+          description: >
+            클릭이 나온 화면 이름(explore·search·itinerary·push …) — 클릭 행에만 남고 목적지 URL 에는 싣지 않는다.
+            어휘는 닫혀 있지 않다. `^[a-z0-9_-]{1,30}$`(대소문자·앞뒤 공백은 접는다)이 아니면 **400 이 아니라** 버려지고 이동은 그대로다.
       responses:
         '302':
           description: 지역 숙소 목록으로 이동. 본문 없음.
@@ -685,6 +693,14 @@ paths:
         - { name: checkin, in: query, required: false, schema: { type: string, format: date } }
         - { name: checkout, in: query, required: false, schema: { type: string, format: date } }
         - { name: adults, in: query, required: false, schema: { type: integer } }
+        - name: src
+          in: query
+          required: false
+          schema: { type: string, maxLength: 30 }
+          example: itinerary
+          description: >
+            클릭이 나온 화면 이름(explore·search·itinerary·push …) — 클릭 행에만 남고 목적지 URL 에는 싣지 않는다.
+            어휘는 닫혀 있지 않다. `^[a-z0-9_-]{1,30}$`(대소문자·앞뒤 공백은 접는다)이 아니면 **400 이 아니라** 버려지고 이동은 그대로다.
       responses:
         '302':
           description: 목적지로 이동. 본문 없음 — Location 이 전부다.

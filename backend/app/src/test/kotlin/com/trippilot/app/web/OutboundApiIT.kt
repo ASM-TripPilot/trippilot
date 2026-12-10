@@ -95,6 +95,19 @@ class OutboundApiIT : AbstractPostgresIntegrationTest() {
         }
     }
 
+    /** V2.96 — 출처는 클릭 행에만 남고, 모양이 틀린 값은 버려질 뿐 302 는 그대로다(CHECK 가 저장을 깨지 않는다). */
+    @Test
+    fun `src 는 클릭 행에 남고 틀린 모양은 버려도 302`() {
+        val (accountId, token) = newAccount()
+
+        get("/api/v1/stays/STUB:jeju-001/outbound?src=itinerary", token).statusCode.value() shouldBe 302
+        get("/api/v1/stays/STUB:jeju-001/outbound?src=탐색", token).statusCode.value() shouldBe 302
+        get("/api/v1/stays/browse/outbound?region=포항&regionCode=47110&src=Push", token).statusCode.value() shouldBe 302
+
+        clicks.findAll().filter { it.accountId == accountId }.map { it.source }.sortedBy { it ?: "" } shouldBe
+            listOf(null, "itinerary", "push")
+    }
+
     @Test
     fun `형식 오류는 400 · 없는 숙소는 404 — 같은 응답으로 접지 않는다`() {
         val (_, token) = newAccount()
