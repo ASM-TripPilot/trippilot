@@ -193,16 +193,29 @@ interface PoiJpaRepository : JpaRepository<PoiEntity, UUID> {
     fun closeActive(@Param("ids") ids: Collection<UUID>, @Param("now") now: Instant): Int
 
     /**
-     * 지역 커버리지 집계(TRIP-359) — ACTIVE 만 센다(INV-U1-01).
+     * 지역 커버리지 집계(TRIP-359) — ACTIVE 만 센다(INV-U1-01). **찾은 지역 코드 안에서만** 센다.
      *
      * 코드별로 한 번에 모아 온 뒤 시도 롤업은 앱에서 접두사로 접는다([coverageOf]).
      * 지역마다 상관 서브쿼리를 돌리면 300행짜리 목록 한 번에 300번 센다.
+     *
+     * 종전엔 검색 결과와 상관없이 ACTIVE POI 전체(운영 14.7만)를 매번 셌다 — `/regions?q=홍천` 한 건에도.
+     * 부하 시험에서 가장 느린 경로였다(p95 1,347 ms). 시도는 접두(V2.95 `ix_poi_active_sido`), 시군구는 등호
+     * (V2.25 `ix_poi_region_active`)라 둘 다 인덱스를 탄다. 길이를 매개변수로 받지 않는 이유는 PoiEntity 의
+     * 장소 검색 쿼리와 같다 — `substring(…, :len)` 은 인덱스를 못 탄다.
      */
     @Query(
-        "select p.regionCode, count(p) from PoiEntity p " +
-            "where p.dataStatus = 'ACTIVE' and p.regionCode is not null group by p.regionCode",
+        nativeQuery = true,
+        value = "select p.region_code, count(*) from poi p where p.data_status = 'ACTIVE' " +
+            "and left(p.region_code, 2) in (:sidos) group by p.region_code",
     )
-    fun countActiveByRegionCode(): List<Array<Any>>
+    fun countActiveInSidos(@Param("sidos") sidos: Collection<String>): List<Array<Any>>
+
+    @Query(
+        nativeQuery = true,
+        value = "select p.region_code, count(*) from poi p where p.data_status = 'ACTIVE' " +
+            "and p.region_code in (:codes) group by p.region_code",
+    )
+    fun countActiveInSigungus(@Param("codes") codes: Collection<String>): List<Array<Any>>
 }
 
 @Component

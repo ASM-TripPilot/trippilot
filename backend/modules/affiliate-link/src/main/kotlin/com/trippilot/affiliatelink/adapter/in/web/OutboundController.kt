@@ -27,6 +27,8 @@ import java.util.UUID
  * 경로라 Authorization 을 실을 수 없다 — 익명이면 [Principal] 이 null 로 온다(익명 인증은
  * getUserPrincipal 에서 걸러진다). 토큰이 있으면 계정이 클릭에 남는다.
  *
+ * `src` 는 클릭이 나온 화면 이름이다(V2.96) — 클릭 행에만 남고 목적지 URL 에는 싣지 않는다.
+ *
  * 기저 경로가 accommodation-search 의 컨트롤러들과 같지만 세그먼트 수가 달라
  * (`/{stayId}/outbound` 2단) 리터럴 경로들(`/search`·`/geocode`)과 충돌하지 않는다.
  */
@@ -42,11 +44,13 @@ class OutboundController(
         @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) checkin: LocalDate?,
         @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) checkout: LocalDate?,
         @RequestParam(required = false) adults: Int?,
+        @RequestParam(required = false) src: String?,
     ): ResponseEntity<Void> {
         val link = service.outbound(
             principal?.accountId(),
             stayId,
             OutboundQuery(checkIn = checkin, checkOut = checkout, adults = adults),
+            src,
         )
         return ResponseEntity.status(HttpStatus.FOUND).location(URI.create(link.url)).build()
     }
@@ -67,12 +71,14 @@ class OutboundController(
         @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) checkin: LocalDate?,
         @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) checkout: LocalDate?,
         @RequestParam(required = false) adults: Int?,
+        @RequestParam(required = false) src: String?,
     ): ResponseEntity<Void> {
         val link = service.regionOutbound(
             principal?.accountId(),
             regionCode,
             region,
             OutboundQuery(checkIn = checkin, checkOut = checkout, adults = adults),
+            src,
         )
         return ResponseEntity.status(HttpStatus.FOUND).location(URI.create(link.url)).build()
     }

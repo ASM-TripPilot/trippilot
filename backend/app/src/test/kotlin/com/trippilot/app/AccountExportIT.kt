@@ -19,6 +19,7 @@ import io.kotest.matchers.shouldBe
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.boot.test.context.SpringBootTest
+import org.springframework.jdbc.core.JdbcTemplate
 import java.time.Instant
 import java.time.LocalDate
 import java.util.UUID
@@ -39,6 +40,7 @@ class AccountExportIT : AbstractPostgresIntegrationTest() {
     @Autowired private lateinit var stays: SavedStayRepository
     @Autowired private lateinit var checks: VisitCheckRepository
     @Autowired private lateinit var records: VisitRecordService
+    @Autowired private lateinit var jdbc: JdbcTemplate
 
     private val now = Instant.parse("2026-08-11T01:00:00Z")
 
@@ -133,5 +135,67 @@ class AccountExportIT : AbstractPostgresIntegrationTest() {
         photo["deviceId"] shouldBe "device-1"
         // 바이너리로 이어지는 칸이 **없다** — 있으면 다음 사이클이 채운다.
         photo.keys.none { (it as String).lowercase().let { k -> "url" in k || "storage" in k || "bytes" in k } } shouldBe true
+    }
+
+    // ── 프로필·동의 몫(값이 있는 경우) ─────────────────────────────────────
+    // 빈 계정만 보면 매핑이 깨져도(칸 이름이 바뀌거나 빠져도) "빈 몫"이 조용히 나가고 아무것도 안 깨진다.
+
+    private fun profileOf(accountId: UUID, nickname: String) = jdbc.update(
+        "INSERT INTO profile (account_id, nickname, onboarding_completed_at) VALUES (?, ?, '2026-08-11T02:00:00Z')", accountId, nickname,
+    )
+
+    @Test
+    fun `프로필과 취향이 값 그대로 나가고 남의 것은 섞이지 않는다`() {
+        val mine = newAccount()
+        val theirs = newAccount()
+        profileOf(mine, "내닉" + mine.toString().take(6))
+        profileOf(theirs, "남닉" + theirs.toString().take(6))
+        jdbc.update(
+            """
+            INSERT INTO preference_set (account_id, styles, budget_tier, companion_types, pet_flag, activities, transport_modes, food_tastes, pace)
+            VALUES (?, ARRAY['휴양','미식'], '중간', ARRAY['커플'], true, ARRAY['카페'], ARRAY['도보'], ARRAY['한식'], '느긋하게')
+            """.trimIndent(),
+            mine,
+        )
+
+        val row = sectionItems(mine, "profile").single()
+
+        row["nickname"] shouldBe "내닉" + mine.toString().take(6)
+        row["onboardingCompletedAt"] shouldBe "2026-08-11T02:00:00Z"
+        val pref = row["preferences"] as Map<*, *>
+        pref["styles"] shouldBe listOf("휴양", "미식")
+        pref["budgetTier"] shouldBe "중간"
+        pref["companionTypes"] shouldBe listOf("커플")
+        pref["petFlag"] shouldBe true
+        pref["activities"] shouldBe listOf("카페")
+        pref["transportModes"] shouldBe listOf("도보")
+        pref["foodTastes"] shouldBe listOf("한식")
+        pref["pace"] shouldBe "느긋하게"
+        pref.containsKey("updatedAt") shouldBe true // 값은 DEFAULT now() 라 칸이 있는지만 본다
+        // 남의 프로필은 그 계정 몫에만 — 취향은 없으니 null 로 나간다(칸을 지어내지 않는다)
+        val theirRow = sectionItems(theirs, "profile").single()
+        theirRow["nickname"] shouldBe "남닉" + theirs.toString().take(6)
+        theirRow["preferences"] shouldBe null
+    }
+
+    @Test
+    fun `동의 이력이 최근 것부터 값 그대로 나가고 남의 것은 섞이지 않는다`() {
+        val mine = newAccount()
+        val theirs = newAccount()
+        fun consent(accountId: UUID, action: String, channel: String, at: String) = jdbc.update(
+            "INSERT INTO consent_record (account_id, terms_type, terms_version, action, channel, occurred_at) VALUES (?, 'LOCATION_TERMS', '1.0', ?, ?, ?::timestamptz)",
+            accountId, action, channel, at,
+        )
+        consent(mine, "GRANT", "ONBOARDING", "2026-08-01T00:00:00Z")
+        consent(mine, "REVOKE", "SETTINGS", "2026-08-05T00:00:00Z")
+        consent(theirs, "GRANT", "ONBOARDING", "2026-08-03T00:00:00Z")
+
+        val items = sectionItems(mine, "consents")
+
+        items shouldBe listOf(
+            mapOf("termsType" to "LOCATION_TERMS", "action" to "REVOKE", "channel" to "SETTINGS", "termsVersion" to "1.0", "occurredAt" to "2026-08-05T00:00:00Z"),
+            mapOf("termsType" to "LOCATION_TERMS", "action" to "GRANT", "channel" to "ONBOARDING", "termsVersion" to "1.0", "occurredAt" to "2026-08-01T00:00:00Z"),
+        )
+        sectionItems(theirs, "consents").size shouldBe 1
     }
 }

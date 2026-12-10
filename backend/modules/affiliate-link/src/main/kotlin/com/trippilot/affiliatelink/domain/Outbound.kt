@@ -43,6 +43,8 @@ interface OtaDeeplinkPort {
  *
  * [accountId] 가 null 이면 **익명 클릭**이다 — 이 엔드포인트는 브라우저·커스텀탭이 열어
  * Authorization 을 실을 수 없다(domain-entities C5 의 accountId 필수에서 이탈, 사유는 V2.59 주석).
+ *
+ * [source] 는 클릭이 나온 화면 이름(V2.96) — 없거나 모양이 틀리면 null 이다.
  */
 data class OutboundClick(
     val clickId: UUID,
@@ -51,6 +53,7 @@ data class OutboundClick(
     val vendor: String,
     val query: OutboundQuery,
     val clickedAt: Instant,
+    val source: String? = null,
 )
 
 interface OutboundClickPort {
