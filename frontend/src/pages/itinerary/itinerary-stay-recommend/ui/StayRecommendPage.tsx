@@ -72,6 +72,7 @@ export function StayRecommendPage({
       checkout: trip.data.endDate,
       adults: trip.data.party,
     },
+    src: 'itinerary',
     variant: 'sheet',
     testIDPrefix: 'stay-recommend-curated',
   });

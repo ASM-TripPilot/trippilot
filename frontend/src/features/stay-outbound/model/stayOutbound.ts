@@ -31,18 +31,35 @@ export function stayOutboundMode(): StayOutboundMode {
   return 'affiliate';
 }
 
+/**
+ * 아웃바운드 클릭의 출처 화면 어휘(서버 `src` — `^[a-z0-9_-]{1,30}$`, #2137). 숙소 노출 작업의 효과를 진입점별로
+ * 재는 근거라 어휘는 여기 한 곳에 둔다. 알림(`push`)은 아웃바운드로 바로 가는 알림이 생길 때 더한다.
+ */
+export const OUTBOUND_SRCS = [
+  'explore',
+  'search',
+  'saved',
+  'itinerary',
+  'assistant',
+] as const;
+export type OutboundSrc = (typeof OUTBOUND_SRCS)[number];
+
 /** 아웃바운드에 실어 보낼 여행 맥락(TRIP-1579) — 전부 선택. 값이 맞을 때만 쿼리에 붙는다. */
 export interface OutboundQuery {
   checkin?: string;
   checkout?: string;
   adults?: number;
+  src?: OutboundSrc;
 }
+
+/** 화면이 넘기는 여행 맥락 — `src` 는 뺐다. 출처는 흐름 훅 인자(`useStayOutboundFlow(src)`) 한 곳에서만 정한다. */
+export type OutboundTripQuery = Omit<OutboundQuery, 'src'>;
 
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
 
 /** 날짜는 둘 다 YYYY-MM-DD 이고 checkout > checkin 일 때만(같은 형식이라 문자열 비교가 날짜 순서다), adults 는 양의 정수만. */
 function queryPairs(query: OutboundQuery = {}): [string, string][] {
-  const { checkin, checkout, adults } = query;
+  const { checkin, checkout, adults, src } = query;
   const pairs: [string, string][] = [];
   if (
     checkin !== undefined &&
@@ -55,6 +72,9 @@ function queryPairs(query: OutboundQuery = {}): [string, string][] {
   }
   if (adults !== undefined && Number.isInteger(adults) && adults > 0) {
     pairs.push(['adults', String(adults)]);
+  }
+  if (src !== undefined) {
+    pairs.push(['src', src]);
   }
   return pairs;
 }

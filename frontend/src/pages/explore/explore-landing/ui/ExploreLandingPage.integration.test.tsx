@@ -1,3 +1,4 @@
+import * as Linking from 'expo-linking';
 import { http, HttpResponse } from 'msw';
 import {
   act,
@@ -58,6 +59,12 @@ jest.mock('@/shared/storage', () => ({
 const { push: mockPush } = routerSpies;
 // 지역 필터(TRIP-1580 인기 숙소 레인)만 region 을 싣는다 — 나머지 describe 는 빈 params 그대로.
 let mockParams: { region?: string } = {};
+// 인기 숙소 카드 [이동]은 서버 아웃바운드를 브라우저로 연다(실제 열기는 목) — 출처 src=explore 를 본다(#2137).
+jest.mock('expo-linking', () => ({
+  openURL: jest.fn().mockResolvedValue(true),
+  canOpenURL: jest.fn().mockResolvedValue(true),
+}));
+
 jest.mock('expo-router', () =>
   // eslint-disable-next-line @typescript-eslint/no-require-imports
   require('@/test-support/expoRouterMock').createExpoRouterMock({
@@ -840,7 +847,7 @@ describe('TRIP-1580 · 지역 필터 숙소 레인 → 인기 숙소', () => {
     setAccessToken('valid-access');
   });
 
-  it('인기 숙소가 오면 레인이 인기 숙소 카드로 바뀌고(지역 코드로 조회), 카드 누름은 화면 루트의 제휴 시트를 연다', async () => {
+  it('인기 숙소가 오면 레인이 인기 숙소 카드로 바뀌고(지역 코드로 조회), 카드 누름은 화면 루트의 제휴 시트를 열고 [이동]은 src=explore 로 연다', async () => {
     mockParams = { region: 'busan' };
     serve([CURATED]);
     renderPage();
@@ -864,6 +871,16 @@ describe('TRIP-1580 · 지역 필터 숙소 레인 → 인기 숙소', () => {
       )
     ).toBeNull();
     expect(sheet).toBeOnTheScreen();
+
+    // 출처(#2137) — 탐색은 여행 맥락이 없어 src 하나만 붙는다.
+    fireEvent.press(screen.getByTestId('stay-ota-confirm'));
+    await waitFor(
+      () =>
+        expect(Linking.openURL).toHaveBeenCalledWith(
+          `${BASE}/stays/TRIPCOM%3A123/outbound?src=explore`
+        ),
+      WAIT
+    );
   });
 
   it('인기 숙소가 비면 지금의 숙소 레인 그대로다', async () => {

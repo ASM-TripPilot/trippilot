@@ -32,7 +32,11 @@ import type { StayDetail } from '@/shared/api/index.schemas';
 
 import { useSavedStays } from '@/features/save-stay';
 import { stayKey } from '@/features/save-stay';
-import { OtaChoiceSheet, useStayOutboundFlow } from '@/features/stay-outbound';
+import {
+  OUTBOUND_SRCS,
+  OtaChoiceSheet,
+  useStayOutboundFlow,
+} from '@/features/stay-outbound';
 import { StayDetailScreen, type StayDetailState } from './StayDetailScreen';
 
 /** 조회 결과 → 화면 얼굴. 404 만 notFound, 400 은 invalid, 응답 없음(네트워크)·5xx 는 error(INV-4). */
@@ -60,7 +64,10 @@ function resolveDetailState(
 
 export function StayDetailPage(): ReactElement {
   const router = useRouter();
-  const { stayId = '' } = useLocalSearchParams<{ stayId?: string }>();
+  const { stayId = '', src } = useLocalSearchParams<{
+    stayId?: string;
+    src?: string;
+  }>();
   // 빈 stayId 는 요청하지 않는다 — 생성 훅의 기본 enabled 는 null/undefined 만 걸러 '' 이면
   // `GET /stays/` 로 새어 나간다. 404·400 은 재시도해도 같아 자동 재시도를 끈다(AC-13).
   const detailQuery = useGetStaysStayId(stayId, {
@@ -83,7 +90,10 @@ export function StayDetailPage(): ReactElement {
   }, [savedListFailed]);
 
   const [pending, setPending] = useState(false);
-  const outbound = useStayOutboundFlow();
+  // 출처는 들어온 화면이 `src` 파라미터로 싣는다 — 주소는 신뢰 경계라 어휘 밖 값(딥링크 직접 입력)은 버린다.
+  const outbound = useStayOutboundFlow(
+    OUTBOUND_SRCS.find((known) => known === src)
+  );
 
   const saved = item !== null && isSaved(stayKey(item));
 

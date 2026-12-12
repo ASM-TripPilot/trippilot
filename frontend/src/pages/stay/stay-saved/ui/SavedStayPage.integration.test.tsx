@@ -132,7 +132,7 @@ describe('AC-2 · 서버 N건 → 카드 N개 + 개수 부제', () => {
   });
 });
 
-describe('AC-5 · 카드 press → 상세 push 는 stayId 만 (TRIP-940 AC-10 재작성)', () => {
+describe('AC-5 · 카드 press → 상세 push 는 stayId·출처(src=saved, #2137)만 (TRIP-940 AC-10 재작성)', () => {
   it('하트 숙소 카드 press → stayId=stayKey 하나만 싣고 item 은 없다', async () => {
     server.use(
       http.get(`${BASE}/saved-stays`, () =>
@@ -147,7 +147,12 @@ describe('AC-5 · 카드 press → 상세 push 는 stayId 만 (TRIP-940 AC-10 �
 
     // 단언 — push 는 한 번, 객체형 전체를 완전일치로 본다(params 에 item 이 남으면 red).
     expect(mockPush.mock.calls).toEqual([
-      [{ pathname: '/stays/[stayId]', params: { stayId: 'NAVER:n-99' } }],
+      [
+        {
+          pathname: '/stays/[stayId]',
+          params: { stayId: 'NAVER:n-99', src: 'saved' },
+        },
+      ],
     ]);
   });
 
@@ -165,7 +170,12 @@ describe('AC-5 · 카드 press → 상세 push 는 stayId 만 (TRIP-940 AC-10 �
 
     // 단언 — stayKey가 "null:null"로 충돌하지 않고 savedStayId로 폴백하며, item 은 없다.
     expect(mockPush.mock.calls).toEqual([
-      [{ pathname: '/stays/[stayId]', params: { stayId: 'ss-2' } }],
+      [
+        {
+          pathname: '/stays/[stayId]',
+          params: { stayId: 'ss-2', src: 'saved' },
+        },
+      ],
     ]);
   });
 });
@@ -621,7 +631,7 @@ describe('TRIP-1583 · TRIPCOM 카드 → 제휴 시트 → 호텔 상세 아웃
     fireEvent.press(screen.getByTestId('stay-ota-confirm'));
     await waitFor(() =>
       expect(mockOpenURL).toHaveBeenCalledWith(
-        `${BASE}/stays/TRIPCOM%3A123/outbound`
+        `${BASE}/stays/TRIPCOM%3A123/outbound?src=saved`
       )
     );
     expect(mockPush).not.toHaveBeenCalled();
@@ -633,7 +643,7 @@ describe('TRIP-1583 · TRIPCOM 카드 → 제휴 시트 → 호텔 상세 아웃
 
     expect(mockPush).toHaveBeenCalledWith({
       pathname: '/stays/[stayId]',
-      params: { stayId: 'NAVER:n-99' },
+      params: { stayId: 'NAVER:n-99', src: 'saved' },
     });
     expect(screen.queryByTestId('stay-ota-sheet')).toBeNull();
   });

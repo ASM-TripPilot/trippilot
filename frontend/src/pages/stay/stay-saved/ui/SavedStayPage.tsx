@@ -63,7 +63,7 @@ export function SavedStayPage(): ReactElement {
   const isAuthed = getAccessToken() !== null;
   const query = useSavedStays({ enabled: isAuthed });
   const queryClient = useQueryClient();
-  const outbound = useStayOutboundFlow();
+  const outbound = useStayOutboundFlow('saved');
 
   // TRIP-1429 하트 해제(결정 ⑥) — 캐시를 고치지 않고 "이번 방문에서 지운 id" 집합으로 행을 가린다(d02
   // releasedPoiIds 선례). 실패하면 그 id 하나만 집합에서 빼므로 행이 서버 순서 그대로 제자리에 돌아오고,
@@ -124,7 +124,7 @@ export function SavedStayPage(): ReactElement {
       }
       router.push({
         pathname: '/stays/[stayId]',
-        params: { stayId },
+        params: { stayId, src: 'saved' },
       });
     },
     // ponytail: request 는 렌더마다 새 함수라 이 콜백도 렌더마다 바뀐다(행 memo 가 page 재렌더 때 풀린다) —
