@@ -14,13 +14,14 @@ import { curatedKey } from '../model/curatedKey';
  * testID 는 hotelId(`stayId` 의 콜론 뒤) 기준: 카드 `curated-stay-card-{id}` · 하트 `curated-stay-heart-{id}`
  * (`-filled`/`-outline` 글리프). 하트는 카드의 자식 Pressable 이라 하트 누름이 카드 누름을 부르지 않는다.
  * 대기(disabled) 하트 누름은 부모로 새므로 카드 쪽에 `!pending` 가드를 둔다(PlaceRailCard 선례).
+ * 하트는 `onToggleSave` 를 줄 때만 그린다 — 저장보다 아웃바운드가 목적인 자리(위저드 2/4)는 안 준다.
  */
 export interface CuratedStayCardProps {
   stay: CuratedStay;
   saved: boolean;
   pending?: boolean;
   onPress: () => void;
-  onToggleSave: () => void;
+  onToggleSave?: () => void;
 }
 
 export function CuratedStayCard({
@@ -53,16 +54,18 @@ export function CuratedStayCard({
           transition={120}
           className="h-[120px] w-full rounded-card bg-surface-strong"
         />
-        <HeartButton
-          saved={saved}
-          pending={pending}
-          onPress={onToggleSave}
-          testID={`curated-stay-heart-${id}`}
-          filledTestID={`curated-stay-heart-${id}-filled`}
-          outlineTestID={`curated-stay-heart-${id}-outline`}
-          name={stay.name}
-          className="absolute right-sm top-sm"
-        />
+        {onToggleSave === undefined ? null : (
+          <HeartButton
+            saved={saved}
+            pending={pending}
+            onPress={onToggleSave}
+            testID={`curated-stay-heart-${id}`}
+            filledTestID={`curated-stay-heart-${id}-filled`}
+            outlineTestID={`curated-stay-heart-${id}-outline`}
+            name={stay.name}
+            className="absolute right-sm top-sm"
+          />
+        )}
       </View>
       <Text
         numberOfLines={1}

@@ -50,6 +50,8 @@ export interface CuratedStaysProps {
   variant: 'lane' | 'list' | 'sheet';
   /** 생략 = true. */
   showBrowseAll?: boolean;
+  /** 카드 하트(저장). 생략 = true — false 면 카드만(저장보다 아웃바운드가 목적인 자리, 위저드 2/4). */
+  showSave?: boolean;
   title?: string;
   /** 덩어리·줄·제목 testID 앞부분(생략 = `curated-stays`). 카드·하트·전체 보기 testID 는 고정이다. */
   testIDPrefix?: string;
@@ -138,6 +140,7 @@ export function CuratedStaysSection({
   const {
     variant,
     showBrowseAll = true,
+    showSave = true,
     title,
     testIDPrefix = 'curated-stays',
   } = props;
@@ -164,7 +167,7 @@ export function CuratedStaysSection({
           isSaved={controller.isSaved}
           pendingStayId={controller.pendingStayId}
           onPressCard={controller.onPressCard}
-          onToggleSave={controller.onToggleSave}
+          onToggleSave={showSave ? controller.onToggleSave : undefined}
           className={gutter.row}
           contentPaddingClassName={gutter.rowContent}
         />

@@ -1,4 +1,5 @@
 import type { ReactElement } from 'react';
+import * as Linking from 'expo-linking';
 import { http, HttpResponse } from 'msw';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import {
@@ -12,9 +13,14 @@ import {
 
 import { server } from '@/mocks/server';
 import { clearAccessToken, setAccessToken } from '@/shared/api/tokenManager';
-import type { BaseAssignment, SavedStay } from '@/shared/api/index.schemas';
+import type {
+  BaseAssignment,
+  CuratedStay,
+  SavedStay,
+} from '@/shared/api/index.schemas';
 import { useTripWizardStore } from '@/features/create-trip';
 import { resetPressGuard } from '@/shared/lib/pressGuard';
+import { resetToast, WithToastHost } from '@/test-support/toastHarness';
 
 import { TripNewStep2Page } from './TripNewStep2Page';
 
@@ -55,6 +61,12 @@ jest.mock('expo-router', () =>
     router: ['push', 'replace', 'back'],
   })
 );
+
+// 인기 숙소 카드·전체 보기는 제휴 시트를 거쳐 브라우저로 연다(실제 열기는 목, h15 통합 선례).
+jest.mock('expo-linking', () => ({
+  openURL: jest.fn().mockResolvedValue(true),
+  canOpenURL: jest.fn().mockResolvedValue(true),
+}));
 
 // eslint-disable-next-line @typescript-eslint/no-require-imports
 const routerMock = require('expo-router').router as {
@@ -207,7 +219,8 @@ beforeEach(() => {
   const store = useTripWizardStore.getState();
   store.reset();
   store.setCreatedTripId('trip-1');
-  store.addDestination('서울특별시', 2);
+  // 실제 경로(RegionPickerPage)처럼 지역 코드를 같이 싣는다.
+  store.addDestination('서울특별시', 2, '11');
   store.setPeriod(undefined, '2026-09-26', '2026-09-28');
 
   mockSavedStaysResult = {
@@ -236,6 +249,7 @@ beforeEach(() => {
 
 afterEach(() => {
   releaseAll(); // 붙잡힌 응답을 남기지 않는다.
+  resetToast(); // 토스트 스토어는 모듈 싱글턴 — 파일 최상위에서 비운다(toastHarness 규칙).
   jest.useRealTimers();
   client.clear();
   server.resetHandlers();
@@ -500,5 +514,116 @@ describe('🔴 TRIP-1074 P5 · 받은 주소로 카드 동네 라벨을 붙여�
     // 라벨 계산이 조회를 새로 걸지 않는다 — 좌표 중복을 걷은 2건 그대로.
     await settle();
     expect(requested).toHaveLength(2);
+  });
+});
+
+// 숙소 노출(#2137 후속) — 거점 숙소를 고르는 2/4 에 첫 목적지 인기 숙소 줄. 아웃바운드는 위저드 기간·인원 + src=trip-new.
+describe('인기 숙소 줄 — 위저드 2/4 (src=trip-new)', () => {
+  const CURATED: CuratedStay = {
+    rank: 1,
+    stayId: 'TRIPCOM:123',
+    name: '시그니엘 서울',
+    address: null,
+    imageUrl: 'https://ak-d.tripcdn.com/images/a.jpg',
+  };
+  const mockOpenURL = Linking.openURL as jest.Mock;
+  let curatedQueries: string[] = [];
+
+  beforeEach(() => {
+    curatedQueries = [];
+    mockOpenURL.mockClear();
+    server.use(
+      http.get(`${BASE}/stays/curated`, ({ request }) => {
+        curatedQueries.push(new URL(request.url).search);
+        return HttpResponse.json({ city: '서울', items: [CURATED] });
+      }),
+      http.get(`${BASE}/me/settings`, () =>
+        HttpResponse.json({ affiliateNoticeDismissed: false })
+      )
+    );
+  });
+
+  it('첫 목적지 코드로 묻고 「서울특별시 인기 숙소」 줄을 하트 없이 보인다 · 카드 → 고지 시트 → [이동]이 기간·인원 + src=trip-new 로 연다', async () => {
+    render(page());
+
+    expect(
+      await screen.findByTestId('trip-base-curated-title')
+    ).toHaveTextContent('서울특별시 인기 숙소');
+    // 코드 11 이 고른 도시 이름으로 묻는다(TRIP-1603) — 카탈로그 이름 '서울특별시' 로 물으면 운영에선 빈 목록이다.
+    expect(curatedQueries).toEqual([`?city=${encodeURIComponent('서울')}`]);
+    // 하트 없음 — 이 화면에서 담으면 좌표 없는 숙소가 밤 시트에 쌓인다(오케스트레이터 결정).
+    expect(screen.getByTestId('curated-stay-card-123')).toBeOnTheScreen();
+    expect(screen.queryByTestId('curated-stay-heart-123')).toBeNull();
+
+    fireEvent.press(screen.getByTestId('curated-stay-card-123'));
+    await screen.findByTestId('stay-ota-sheet');
+    expect(mockOpenURL).not.toHaveBeenCalled();
+    fireEvent.press(screen.getByTestId('stay-ota-confirm'));
+
+    // 위저드 인원은 기본 1명(이 파일 beforeEach 는 인원을 안 건드린다).
+    await waitFor(() =>
+      expect(mockOpenURL).toHaveBeenCalledWith(
+        `${BASE}/stays/TRIPCOM%3A123/outbound?checkin=2026-09-26&checkout=2026-09-28&adults=1&src=trip-new`
+      )
+    );
+  });
+
+  it('전체 보기는 지역 이름 + 코드 + 기간·인원 + src=trip-new 로 연다', async () => {
+    render(page());
+
+    fireEvent.press(await screen.findByTestId('curated-stay-browse-all'));
+    await screen.findByTestId('stay-ota-sheet');
+    fireEvent.press(screen.getByTestId('stay-ota-confirm'));
+
+    await waitFor(() =>
+      expect(mockOpenURL).toHaveBeenCalledWith(
+        `${BASE}/stays/browse/outbound?region=${encodeURIComponent('서울특별시')}&regionCode=11&checkin=2026-09-26&checkout=2026-09-28&adults=1&src=trip-new`
+      )
+    );
+  });
+
+  it('저장 목록을 못 받아 오류 얼굴이면 「저장 목록을 불러오지 못했어요」 토스트를 겹쳐 띄우지 않는다 — 오류 얼굴이 이미 말한다', async () => {
+    // 흐름의 저장 목록(목)이 실패 → 오류 얼굴. 위젯 쪽 저장 목록(실 HTTP)도 실패하고 인기 숙소는 성공 — 토스트가 뜰 조건을 다 채운다.
+    mockSavedStaysResult = {
+      ...mockSavedStaysResult,
+      data: undefined,
+      isError: true,
+    };
+    server.use(
+      http.get(
+        `${BASE}/saved-stays`,
+        () => new HttpResponse(null, { status: 500 })
+      )
+    );
+    render(<WithToastHost>{page()}</WithToastHost>);
+
+    await screen.findByTestId('trip-base-error');
+    await waitFor(() => expect(curatedQueries).toHaveLength(1));
+    await settle();
+    expect(screen.queryByTestId('saved-list-load-error')).toBeNull();
+  });
+
+  it('여행은 있는데 목적지가 0개면 묻지 않고 전체 보기도 없다 — 지역 없는 전체 보기는 서버 400 이다', async () => {
+    useTripWizardStore.setState({ destinations: [] });
+    render(page());
+
+    // 저장 숙소가 있어 기본 얼굴이다 — 줄 자리(안내 줄 아래)가 그려지는 얼굴에서 본다.
+    await screen.findByTestId('trip-base-step2-root');
+    await settle();
+    expect(screen.queryByTestId('trip-base-error')).toBeNull();
+    expect(screen.queryByTestId('trip-base-notrip')).toBeNull();
+    expect(curatedQueries).toEqual([]);
+    expect(screen.queryByTestId('curated-stay-browse-all')).toBeNull();
+  });
+
+  it('여행이 없으면(딥링크 notrip) 목적지가 남아 있어도 인기 숙소를 묻지 않고 전체 보기도 없다', async () => {
+    // 목적지·기간은 그대로 두고 만든 여행만 지운다 — 목적지가 비어서 0건인 것이 아니다.
+    useTripWizardStore.setState({ createdTripId: undefined });
+    render(page());
+
+    await screen.findByTestId('trip-base-notrip');
+    await act(async () => {});
+    expect(curatedQueries).toEqual([]);
+    expect(screen.queryByTestId('curated-stay-browse-all')).toBeNull();
   });
 });
