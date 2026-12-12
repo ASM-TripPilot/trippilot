@@ -2403,6 +2403,9 @@ describe('완성 셸(h14) 얼굴', () => {
       expect(curatedQueries).toEqual([`?city=${encodeURIComponent('부산')}`]);
       // 짝 — 거점이 있는 얼굴이다(안내 카드 없음). 이게 있어야 "있어도 보인다"가 없는 얼굴에서 공짜로 통과한 게 아니다.
       expect(screen.queryByTestId('itinerary-plan-no-base')).toBeNull();
+      // 하트 없음(사용자 결정) — 카드는 있고 하트만 없다.
+      expect(screen.getByTestId('curated-stay-card-123')).toBeOnTheScreen();
+      expect(screen.queryByTestId('curated-stay-heart-123')).toBeNull();
 
       fireEvent.press(screen.getByTestId('curated-stay-card-123'));
       await screen.findByTestId('stay-ota-sheet');

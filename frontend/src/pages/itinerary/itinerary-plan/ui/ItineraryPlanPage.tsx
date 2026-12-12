@@ -1,5 +1,5 @@
 import type { ReactElement, ReactNode } from 'react';
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
@@ -44,7 +44,6 @@ import { guardPress, openPressGuardWindow } from '@/shared/lib/pressGuard';
 import { StateNotice, type StateNoticeAction } from '@/shared/ui/StateNotice';
 import { useSeoulToday } from '@/shared/lib/useSeoulToday';
 import { showToast } from '@/shared/ui/Toast';
-import { SAVED_LIST_LOAD_FAILED_TOAST } from '@/shared/ui/savedListLoadToast';
 import {
   CuratedStaysSection,
   CuratedStaysSheet,
@@ -250,6 +249,7 @@ export function ItineraryPlanPage({
   // 시트 맨 아래 인기 숙소 줄 — 거점 유무와 관계없이, 완성(h14)·확정(h16) 둘 다 보인다(아웃바운드 src=itinerary, #2137).
   // 일정이 있는 얼굴에서만 묻고(listed 는 여행 조회 성공이 전제), 지역은 여행 첫 목적지(seq 최소 — 코드가 있으면 코드,
   // 없으면 이름을 city 로, h15 와 같은 규칙)다. 인기 숙소엔 좌표가 없어 "동선 근처"가 아니라 지역 인기 숙소라고 말한다.
+  // 하트는 없다(사용자 결정 — 이 줄의 목적은 아웃바운드). 그래서 하트용 저장 목록 실패 토스트(TRIP-1754)도 없다.
   const destination =
     state.kind === 'listed'
       ? [...(trip.data?.destinations ?? [])].sort((a, b) => a.seq - b.seq)[0]
@@ -265,15 +265,10 @@ export function ItineraryPlanPage({
     },
     src: 'itinerary',
     variant: 'lane',
+    showSave: false,
     title: destination && `${destination.region} 인기 숙소`,
     testIDPrefix: 'itinerary-plan-curated',
   });
-  // TRIP-1754 — 인기 숙소 하트가 그려질 때만, 저장 목록 확정 실패가 켜지는 순간 토스트 1회(h15 선례).
-  const curatedSavedListFailed =
-    !curated.hidden && curated.savedListFailureConfirmed;
-  useEffect(() => {
-    if (curatedSavedListFailed) showToast(SAVED_LIST_LOAD_FAILED_TOAST);
-  }, [curatedSavedListFailed]);
 
   // 여행 404(삭제)는 일정 조회와 무관하게 먼저 가른다 — 삭제된 여행은 일정도 404 라 notFound 가
   // 이기면 '일정 만들기'라는 거짓 다음 행동이 뜬다(INV-4). 캐시에 옛 trip.data 가 남아 있어도 오류로 판정.
