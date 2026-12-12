@@ -3,4 +3,8 @@ export * from './index.view';
 
 export { useStayOutboundFlow } from './model/useStayOutboundFlow';
 export { OUTBOUND_SRCS } from './model/stayOutbound';
-export type { OutboundQuery, OutboundSrc } from './model/stayOutbound';
+export type {
+  OutboundQuery,
+  OutboundSrc,
+  OutboundTripQuery,
+} from './model/stayOutbound';

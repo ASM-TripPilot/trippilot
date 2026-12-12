@@ -32,8 +32,8 @@ import {
   OtaChoiceSheet,
   useStayOutboundFlow,
   type OtaChoiceSheetProps,
-  type OutboundQuery,
   type OutboundSrc,
+  type OutboundTripQuery,
 } from '@/features/stay-outbound';
 
 export interface CuratedStaysProps {
@@ -44,7 +44,7 @@ export interface CuratedStaysProps {
   /** 지역 이름 — 전체 보기(`region`)에만 쓴다. */
   regionName?: string;
   /** 여행 맥락 — 값이 맞을 때만 아웃바운드 쿼리에 붙는다. */
-  trip?: OutboundQuery;
+  trip?: OutboundTripQuery;
   /** 이 줄을 꽂은 화면 — 카드·전체 보기 아웃바운드의 `src`. */
   src: OutboundSrc;
   variant: 'lane' | 'list' | 'sheet';

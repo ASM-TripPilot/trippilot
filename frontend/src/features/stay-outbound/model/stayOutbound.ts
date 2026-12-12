@@ -52,6 +52,9 @@ export interface OutboundQuery {
   src?: OutboundSrc;
 }
 
+/** 화면이 넘기는 여행 맥락 — `src` 는 뺐다. 출처는 흐름 훅 인자(`useStayOutboundFlow(src)`) 한 곳에서만 정한다. */
+export type OutboundTripQuery = Omit<OutboundQuery, 'src'>;
+
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
 
 /** 날짜는 둘 다 YYYY-MM-DD 이고 checkout > checkin 일 때만(같은 형식이라 문자열 비교가 날짜 순서다), adults 는 양의 정수만. */

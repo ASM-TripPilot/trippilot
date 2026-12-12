@@ -612,7 +612,7 @@
 - `src/features/stay-outbound/index.view.ts`  →  OtaChoiceSheet · type OtaChoiceSheetProps
 
 ## src/features/stay-outbound/model/
-- `src/features/stay-outbound/model/stayOutbound.ts`  →  StayOutboundMode · stayOutboundMode · OUTBOUND_SRCS · OutboundSrc · OutboundQuery · stayOutboundUrl · browseOutboundUrl · openStayOutbound · openBrowseOutbound
+- `src/features/stay-outbound/model/stayOutbound.ts`  →  StayOutboundMode · stayOutboundMode · OUTBOUND_SRCS · OutboundSrc · OutboundQuery · OutboundTripQuery · stayOutboundUrl · browseOutboundUrl · openStayOutbound · openBrowseOutbound
 - `src/features/stay-outbound/model/useStayOutboundFlow.ts`  →  OutboundTarget · useStayOutboundFlow
 
 ## src/features/stay-outbound/ui/

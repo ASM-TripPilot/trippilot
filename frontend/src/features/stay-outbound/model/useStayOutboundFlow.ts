@@ -28,8 +28,8 @@ import {
   openBrowseOutbound,
   openStayOutbound,
   stayOutboundMode,
-  type OutboundQuery,
   type OutboundSrc,
+  type OutboundTripQuery,
 } from './stayOutbound';
 
 export type OutboundTarget =
@@ -46,14 +46,14 @@ export type OutboundTarget =
 
 interface Pending {
   target: OutboundTarget;
-  query?: OutboundQuery;
+  query?: OutboundTripQuery;
 }
 
 // 전체 보기는 Trip.com 지역 목록으로만 간다(서버 계약 `/stays/browse/outbound`).
 const BROWSE_SOURCE = 'TRIPCOM';
 
 export function useStayOutboundFlow(src: OutboundSrc | undefined): {
-  request: (target: OutboundTarget, query?: OutboundQuery) => void;
+  request: (target: OutboundTarget, query?: OutboundTripQuery) => void;
   sheetProps: OtaChoiceSheetProps | null;
 } {
   // 렌더 시점 1회 동기 판정(StayDetailPage 선례 — "판정 대기" 제3 상태가 안 생긴다).
@@ -109,7 +109,7 @@ export function useStayOutboundFlow(src: OutboundSrc | undefined): {
     setOpen(failed);
   }
 
-  function request(target: OutboundTarget, query?: OutboundQuery): void {
+  function request(target: OutboundTarget, query?: OutboundTripQuery): void {
     const next = { target, query };
     setPending(next);
     if (noticeDismissed) {
