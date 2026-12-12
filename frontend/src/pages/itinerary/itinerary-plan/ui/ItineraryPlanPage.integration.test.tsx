@@ -2430,6 +2430,68 @@ describe('완성 셸(h14) 얼굴', () => {
       expect(screen.getByTestId('curated-stay-card-123')).toBeOnTheScreen();
     });
 
+    it('확정 일정(h16)에도 같은 줄이 뜬다 — 확정 여행도 숙소가 필요하다', async () => {
+      useItinerary(() =>
+        HttpResponse.json(
+          itineraryOf('CONFIRMED', [
+            ...busanFourPois([null, '2.1km', '0.8km', '0.6km']),
+            busanHotel('0.6km'),
+          ])
+        )
+      );
+      serveCurated([CURATED]);
+      renderPage();
+
+      expect(
+        await screen.findByTestId('itinerary-plan-curated-title')
+      ).toHaveTextContent('부산 인기 숙소');
+      // 짝 — 정말 확정 얼굴이다(헤더 "확정됨 · " 접두, TRIP-801 AC-3).
+      expect(screen.getByTestId('sheet-header-meta')).toHaveTextContent(
+        /^확정됨 · /
+      );
+
+      fireEvent.press(screen.getByTestId('curated-stay-card-123'));
+      await screen.findByTestId('stay-ota-sheet');
+      fireEvent.press(screen.getByTestId('stay-ota-confirm'));
+      await waitFor(() =>
+        expect(mockOpenURL).toHaveBeenCalledWith(
+          `${BASE}/stays/TRIPCOM%3A123/outbound?${TRIP_QS}&src=itinerary`
+        )
+      );
+    });
+
+    it('목적지가 여럿이면 seq 가 가장 작은 곳 — 지역 코드가 있으면 코드로 묻고(코드 → 도시 이름), 전체 보기도 이름 + 코드로 연다', async () => {
+      // 배열 순서와 seq 를 뒤집어 둔다 — 첫 원소(경주)를 고르면 red.
+      serveItinerary(server, {
+        trip: () =>
+          busanTrip({
+            destinations: [
+              { seq: 2, region: '경주시', regionCode: '47130', nights: 1 },
+              { seq: 1, region: '부산광역시', regionCode: '26', nights: 2 },
+            ],
+          }),
+        itinerary: () => HttpResponse.json(plannedDefault()),
+      });
+      serveCurated([CURATED]);
+      renderPage();
+
+      expect(
+        await screen.findByTestId('itinerary-plan-curated-title')
+      ).toHaveTextContent('부산광역시 인기 숙소');
+      // 코드 경로 — 이름 '부산광역시'(카탈로그 이름은 빈 목록)가 아니라 코드 26 이 고른 도시 이름으로 묻는다(TRIP-1603).
+      // 첫 원소를 고르면 '경주', 코드를 버리면 '부산광역시' — 둘 다 red.
+      expect(curatedQueries).toEqual([`?city=${encodeURIComponent('부산')}`]);
+
+      fireEvent.press(screen.getByTestId('curated-stay-browse-all'));
+      await screen.findByTestId('stay-ota-sheet');
+      fireEvent.press(screen.getByTestId('stay-ota-confirm'));
+      await waitFor(() =>
+        expect(mockOpenURL).toHaveBeenCalledWith(
+          `${BASE}/stays/browse/outbound?region=${encodeURIComponent('부산광역시')}&regionCode=26&${TRIP_QS}&src=itinerary`
+        )
+      );
+    });
+
     it('인기 숙소가 비면 제목·줄 없이 전체 보기만 남고, 지역 이름 + 여행 맥락 + src=itinerary 로 연다', async () => {
       useItinerary(() => HttpResponse.json(plannedDefault()));
       serveCurated([]);

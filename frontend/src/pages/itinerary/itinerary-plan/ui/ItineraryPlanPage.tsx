@@ -247,9 +247,9 @@ export function ItineraryPlanPage({
   const bases = useTripBases(tripId);
   const savedStays = useSavedStays();
 
-  // 시트 맨 아래 인기 숙소 줄 — 거점 유무와 관계없이 보인다(아웃바운드 src=itinerary, #2137). 일정이 있는 얼굴에서만 묻고,
-  // 지역은 여행 첫 목적지(seq 최소 — 코드가 있으면 코드, 없으면 이름을 city 로, h15 와 같은 규칙)다. 인기 숙소엔 좌표가
-  // 없어 "동선 근처"가 아니라 지역 인기 숙소라고 말한다. 목적지를 모르면 전체 보기도 숨긴다(지역 없는 목록으로 새지 않게).
+  // 시트 맨 아래 인기 숙소 줄 — 거점 유무와 관계없이, 완성(h14)·확정(h16) 둘 다 보인다(아웃바운드 src=itinerary, #2137).
+  // 일정이 있는 얼굴에서만 묻고(listed 는 여행 조회 성공이 전제), 지역은 여행 첫 목적지(seq 최소 — 코드가 있으면 코드,
+  // 없으면 이름을 city 로, h15 와 같은 규칙)다. 인기 숙소엔 좌표가 없어 "동선 근처"가 아니라 지역 인기 숙소라고 말한다.
   const destination =
     state.kind === 'listed'
       ? [...(trip.data?.destinations ?? [])].sort((a, b) => a.seq - b.seq)[0]
@@ -265,7 +265,6 @@ export function ItineraryPlanPage({
     },
     src: 'itinerary',
     variant: 'lane',
-    showBrowseAll: destination !== undefined,
     title: destination && `${destination.region} 인기 숙소`,
     testIDPrefix: 'itinerary-plan-curated',
   });
