@@ -5,6 +5,24 @@
 }
 
 {$API_HOSTS} {
+	# 접근 로그 — 응답이 클라이언트까지 갔는지 여기서만 보인다(gateway 는 /healthz 를 안 남긴다). gateway 의 safe 형식과
+	# 같은 것만 남긴다: 헤더·쿼리스트링(검색어·좌표)은 지운다(에러 로그는 범위 밖). 로그 90일(인프라 결정 Q3=A)을 시간으로 건다 —
+	# docker 로그(20MB×5)는 크기로만 잘려 지금 트래픽(하루 0.1~1MB)에선 90일을 넘긴다. 롤은 크기로만 일어나고 오래된 파일 지우기는
+	# 롤할 때와 파일을 처음 열 때(컨테이너 시작)만 돈다: 1MiB 면 하루 0.1MB 이상에서 10일 안에 롤 → 보관 70일 → 다음 롤(≤10일)에 삭제 = 최악 90일.
+	# 보기: docker compose exec caddy tail /data/access.log
+	log {
+		output file /data/access.log {
+			roll_size 1MiB
+			roll_keep 100
+			roll_keep_for 1680h
+		}
+		format filter {
+			request>headers delete
+			request>tls delete
+			resp_headers delete
+			request>uri regexp \?.*$ ""
+		}
+	}
 	reverse_proxy gateway:8080 {
 		# 일정 생성은 시한을 꺼도 620s 안에 끝난다(gateway 설정과 같은 값).
 		transport http {
