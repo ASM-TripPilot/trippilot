@@ -1,4 +1,4 @@
-import { type ReactElement, useEffect, useState } from 'react';
+import { type ReactElement, useState } from 'react';
 import { useRouter } from 'expo-router';
 import { isAxiosError } from 'axios';
 
@@ -28,8 +28,6 @@ import {
 } from '@/shared/lib/pressGuard';
 import { goBackOr } from '@/shared/lib/goBackOr';
 import { shellTabHref } from '@/shared/ui/BottomTabBar';
-import { SAVED_LIST_LOAD_FAILED_TOAST } from '@/shared/ui/savedListLoadToast';
-import { showToast } from '@/shared/ui/Toast';
 import {
   CuratedStaysSection,
   CuratedStaysSheet,
@@ -80,6 +78,8 @@ export function TripNewStep2Page(): ReactElement {
 
   // 거점 숙소를 고르는 이 순간에 첫 목적지 인기 숙소 줄을 보인다(숙소 노출, 아웃바운드 src=trip-new — #2137). 지역 규칙은
   // h15·일정 결과와 같다(seq 최소 — 코드가 있으면 코드, 없으면 이름을 city 로). 여행이 없으면(딥링크 notrip) 묻지 않는다.
+  // 하트는 없다 — 이 줄의 목적은 아웃바운드다. 담으면 좌표 없는 숙소가 밤 시트에 쌓여 거점 지정이 막힌다(NO_COORD).
+  // 하트가 없으니 저장 목록 실패 토스트(TRIP-1754)도 없다 — 저장 목록 실패는 흐름의 오류 얼굴이 말한다.
   const destination =
     tripId === undefined
       ? undefined
@@ -91,16 +91,10 @@ export function TripNewStep2Page(): ReactElement {
     trip: { checkin: startDate, checkout: endDate, adults: party },
     src: 'trip-new',
     variant: 'lane',
-    showBrowseAll: destination !== undefined,
+    showSave: false,
     title: destination && `${destination.region} 인기 숙소`,
     testIDPrefix: 'trip-base-curated',
   });
-  // TRIP-1754 — 인기 숙소 하트가 그려질 때만, 저장 목록 확정 실패가 켜지는 순간 토스트 1회(h15 선례).
-  const curatedSavedListFailed =
-    !curated.hidden && curated.savedListFailureConfirmed;
-  useEffect(() => {
-    if (curatedSavedListFailed) showToast(SAVED_LIST_LOAD_FAILED_TOAST);
-  }, [curatedSavedListFailed]);
 
   /** 두 출구 CTA의 공통 목적지 — 2/4를 걷고(`back`) 방식 선택(h04)을 `push`. 순서가 계약이다:
    * 거꾸로면 back이 방금 얹은 h04를 치운다. `tripId`는 CTA가 보이는 얼굴에선 `notrip`이 먼저 이겨
