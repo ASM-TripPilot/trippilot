@@ -1,4 +1,5 @@
 import type { ReactElement } from 'react';
+import * as Linking from 'expo-linking';
 import { http, HttpResponse } from 'msw';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import {
@@ -12,7 +13,11 @@ import {
 
 import { server } from '@/mocks/server';
 import { clearAccessToken, setAccessToken } from '@/shared/api/tokenManager';
-import type { BaseAssignment, SavedStay } from '@/shared/api/index.schemas';
+import type {
+  BaseAssignment,
+  CuratedStay,
+  SavedStay,
+} from '@/shared/api/index.schemas';
 import { useTripWizardStore } from '@/features/create-trip';
 import { resetPressGuard } from '@/shared/lib/pressGuard';
 
@@ -55,6 +60,12 @@ jest.mock('expo-router', () =>
     router: ['push', 'replace', 'back'],
   })
 );
+
+// 인기 숙소 카드·전체 보기는 제휴 시트를 거쳐 브라우저로 연다(실제 열기는 목, h15 통합 선례).
+jest.mock('expo-linking', () => ({
+  openURL: jest.fn().mockResolvedValue(true),
+  canOpenURL: jest.fn().mockResolvedValue(true),
+}));
 
 // eslint-disable-next-line @typescript-eslint/no-require-imports
 const routerMock = require('expo-router').router as {
@@ -500,5 +511,80 @@ describe('🔴 TRIP-1074 P5 · 받은 주소로 카드 동네 라벨을 붙여�
     // 라벨 계산이 조회를 새로 걸지 않는다 — 좌표 중복을 걷은 2건 그대로.
     await settle();
     expect(requested).toHaveLength(2);
+  });
+});
+
+// 숙소 노출(#2137 후속) — 거점 숙소를 고르는 2/4 에 첫 목적지 인기 숙소 줄. 아웃바운드는 위저드 기간·인원 + src=trip-new.
+describe('인기 숙소 줄 — 위저드 2/4 (src=trip-new)', () => {
+  const CURATED: CuratedStay = {
+    rank: 1,
+    stayId: 'TRIPCOM:123',
+    name: '시그니엘 서울',
+    address: null,
+    imageUrl: 'https://ak-d.tripcdn.com/images/a.jpg',
+  };
+  const mockOpenURL = Linking.openURL as jest.Mock;
+  let curatedQueries: string[] = [];
+
+  beforeEach(() => {
+    curatedQueries = [];
+    mockOpenURL.mockClear();
+    server.use(
+      http.get(`${BASE}/stays/curated`, ({ request }) => {
+        curatedQueries.push(new URL(request.url).search);
+        return HttpResponse.json({ city: '서울', items: [CURATED] });
+      }),
+      http.get(`${BASE}/me/settings`, () =>
+        HttpResponse.json({ affiliateNoticeDismissed: false })
+      )
+    );
+  });
+
+  it('첫 목적지 이름으로 묻고 「서울특별시 인기 숙소」 줄을 보인다 · 카드 → 고지 시트 → [이동]이 기간·인원 + src=trip-new 로 연다', async () => {
+    render(page());
+
+    expect(
+      await screen.findByTestId('trip-base-curated-title')
+    ).toHaveTextContent('서울특별시 인기 숙소');
+    expect(curatedQueries).toEqual([
+      `?city=${encodeURIComponent('서울특별시')}`,
+    ]);
+
+    fireEvent.press(screen.getByTestId('curated-stay-card-123'));
+    await screen.findByTestId('stay-ota-sheet');
+    expect(mockOpenURL).not.toHaveBeenCalled();
+    fireEvent.press(screen.getByTestId('stay-ota-confirm'));
+
+    // 위저드 인원은 기본 1명(이 파일 beforeEach 는 인원을 안 건드린다).
+    await waitFor(() =>
+      expect(mockOpenURL).toHaveBeenCalledWith(
+        `${BASE}/stays/TRIPCOM%3A123/outbound?checkin=2026-09-26&checkout=2026-09-28&adults=1&src=trip-new`
+      )
+    );
+  });
+
+  it('전체 보기도 지역 이름 + 기간·인원 + src=trip-new 로 연다', async () => {
+    render(page());
+
+    fireEvent.press(await screen.findByTestId('curated-stay-browse-all'));
+    await screen.findByTestId('stay-ota-sheet');
+    fireEvent.press(screen.getByTestId('stay-ota-confirm'));
+
+    await waitFor(() =>
+      expect(mockOpenURL).toHaveBeenCalledWith(
+        `${BASE}/stays/browse/outbound?region=${encodeURIComponent('서울특별시')}&checkin=2026-09-26&checkout=2026-09-28&adults=1&src=trip-new`
+      )
+    );
+  });
+
+  it('여행이 없으면(딥링크 notrip) 목적지가 남아 있어도 인기 숙소를 묻지 않고 전체 보기도 없다', async () => {
+    // 목적지·기간은 그대로 두고 만든 여행만 지운다 — 목적지가 비어서 0건인 것이 아니다.
+    useTripWizardStore.setState({ createdTripId: undefined });
+    render(page());
+
+    await screen.findByTestId('trip-base-notrip');
+    await act(async () => {});
+    expect(curatedQueries).toEqual([]);
+    expect(screen.queryByTestId('curated-stay-browse-all')).toBeNull();
   });
 });

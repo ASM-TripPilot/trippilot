@@ -73,6 +73,24 @@ let mockAssignDefer: false | 'silent' | 'pending' = false;
 /** 비해결로 붙잡은 지정 콜백 — 테스트가 나중에 성공(resolve)/실패(reject)로 푼다(AC-S9-3). */
 const mockHeldAssigns: { resolve: () => void; reject: () => void }[] = [];
 
+// 위저드 2/4 는 인기 숙소 컨트롤러(react-query 셋)를 문다. QueryClient 없는 버킷이라 숨김 값으로 목한다(pressGuardStaySeeAll
+// 선례 — 숨김이면 전체 보기 버튼만 남고 이 파일의 관찰 대상은 안 바뀐다). 줄 자체는 통합 버킷이 본다.
+jest.mock('@/widgets/curated-stays', () => ({
+  ...jest.requireActual('@/widgets/curated-stays'),
+  useCuratedStaysController: () => ({
+    props: { variant: 'lane', showBrowseAll: false, src: 'trip-new' },
+    items: [],
+    hidden: true,
+    isSaved: () => false,
+    pendingStayId: null,
+    savedListFailureConfirmed: false,
+    onPressCard: jest.fn(),
+    onToggleSave: jest.fn(),
+    onPressBrowseAll: jest.fn(),
+    sheetProps: null,
+  }),
+}));
+
 jest.mock('@/features/trip/model/useSavedStays', () => ({
   useSavedStays: (...args: unknown[]) => {
     mockUseSavedStays(...args);

@@ -1,4 +1,4 @@
-import { type ReactElement, useState } from 'react';
+import { type ReactElement, useEffect, useState } from 'react';
 import { useRouter } from 'expo-router';
 import { isAxiosError } from 'axios';
 
@@ -28,6 +28,14 @@ import {
 } from '@/shared/lib/pressGuard';
 import { goBackOr } from '@/shared/lib/goBackOr';
 import { shellTabHref } from '@/shared/ui/BottomTabBar';
+import { SAVED_LIST_LOAD_FAILED_TOAST } from '@/shared/ui/savedListLoadToast';
+import { showToast } from '@/shared/ui/Toast';
+import {
+  CuratedStaysSection,
+  CuratedStaysSheet,
+  useCuratedStaysController,
+  type CuratedStaysController,
+} from '@/widgets/curated-stays';
 import {
   TripWizardStep2Screen,
   type Step2Variant,
@@ -68,6 +76,31 @@ export function TripNewStep2Page(): ReactElement {
   const startDate = useTripWizardStore((state) => state.startDate);
   const endDate = useTripWizardStore((state) => state.endDate);
   const destinations = useTripWizardStore((state) => state.destinations);
+  const party = useTripWizardStore((state) => state.party);
+
+  // 거점 숙소를 고르는 이 순간에 첫 목적지 인기 숙소 줄을 보인다(숙소 노출, 아웃바운드 src=trip-new — #2137). 지역 규칙은
+  // h15·일정 결과와 같다(seq 최소 — 코드가 있으면 코드, 없으면 이름을 city 로). 여행이 없으면(딥링크 notrip) 묻지 않는다.
+  const destination =
+    tripId === undefined
+      ? undefined
+      : [...destinations].sort((a, b) => a.seq - b.seq)[0];
+  const curated = useCuratedStaysController({
+    regionCode: destination?.regionCode ?? undefined,
+    city: destination?.regionCode ? undefined : destination?.region,
+    regionName: destination?.region,
+    trip: { checkin: startDate, checkout: endDate, adults: party },
+    src: 'trip-new',
+    variant: 'lane',
+    showBrowseAll: destination !== undefined,
+    title: destination && `${destination.region} 인기 숙소`,
+    testIDPrefix: 'trip-base-curated',
+  });
+  // TRIP-1754 — 인기 숙소 하트가 그려질 때만, 저장 목록 확정 실패가 켜지는 순간 토스트 1회(h15 선례).
+  const curatedSavedListFailed =
+    !curated.hidden && curated.savedListFailureConfirmed;
+  useEffect(() => {
+    if (curatedSavedListFailed) showToast(SAVED_LIST_LOAD_FAILED_TOAST);
+  }, [curatedSavedListFailed]);
 
   /** 두 출구 CTA의 공통 목적지 — 2/4를 걷고(`back`) 방식 선택(h04)을 `push`. 순서가 계약이다:
    * 거꾸로면 back이 방금 얹은 h04를 치운다. `tripId`는 CTA가 보이는 얼굴에선 `notrip`이 먼저 이겨
@@ -92,6 +125,7 @@ export function TripNewStep2Page(): ReactElement {
       onExit={guardPress(goToMethod)}
       onBack={() => goBackOr(router, shellTabHref('home'))}
       onRestart={() => router.push('/trips/new/step1')}
+      curated={curated}
     />
   );
 }
@@ -118,6 +152,8 @@ export interface BaseNightsFlowProps {
   /** TRIP-1082 — 거점 편집 얼굴의 [완료](있으면 편집 얼굴). 연타 가드로 감싸지 않는다 — 여행 단위
    *  출구는 가드 밖(TRIP-1013 AC-S). */
   onDone?: () => void;
+  /** 인기 숙소 줄 — 위저드 2/4 만 넘긴다(여행 단위 거점 편집은 없음). 시트는 이 흐름의 화면 루트 형제로 둔다. */
+  curated?: CuratedStaysController;
 }
 
 /**
@@ -135,6 +171,7 @@ export function BaseNightsFlow({
   onRestart,
   tripLoad,
   onDone,
+  curated,
 }: BaseNightsFlowProps): ReactElement {
   const router = useRouter();
 
@@ -330,6 +367,11 @@ export function BaseNightsFlow({
         }}
         onRestart={onRestart}
         onDone={onDone}
+        curatedStays={
+          curated === undefined ? undefined : (
+            <CuratedStaysSection controller={curated} />
+          )
+        }
       />
       {openCard !== undefined ? (
         <StaySelectSheet
@@ -354,6 +396,10 @@ export function BaseNightsFlow({
           onClose={closeSheet}
         />
       ) : null}
+      {/* 제휴 고지 시트 — 화면 루트 형제(스크롤 안에 두면 그 내용에 갇힌다, TRIP-1580). */}
+      {curated === undefined ? null : (
+        <CuratedStaysSheet controller={curated} />
+      )}
     </>
   );
 }
