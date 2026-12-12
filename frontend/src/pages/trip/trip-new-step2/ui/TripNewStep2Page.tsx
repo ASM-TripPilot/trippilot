@@ -91,6 +91,8 @@ export function TripNewStep2Page(): ReactElement {
     trip: { checkin: startDate, checkout: endDate, adults: party },
     src: 'trip-new',
     variant: 'lane',
+    // 여행은 있는데 목적지가 0개면(정상 흐름은 step1 검증이 막는다) 지역 없는 전체 보기 → 서버 400 이라 숨긴다.
+    showBrowseAll: destination !== undefined,
     showSave: false,
     title: destination && `${destination.region} 인기 숙소`,
     testIDPrefix: 'trip-base-curated',

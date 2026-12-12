@@ -603,6 +603,19 @@ describe('인기 숙소 줄 — 위저드 2/4 (src=trip-new)', () => {
     expect(screen.queryByTestId('saved-list-load-error')).toBeNull();
   });
 
+  it('여행은 있는데 목적지가 0개면 묻지 않고 전체 보기도 없다 — 지역 없는 전체 보기는 서버 400 이다', async () => {
+    useTripWizardStore.setState({ destinations: [] });
+    render(page());
+
+    // 저장 숙소가 있어 기본 얼굴이다 — 줄 자리(안내 줄 아래)가 그려지는 얼굴에서 본다.
+    await screen.findByTestId('trip-base-step2-root');
+    await settle();
+    expect(screen.queryByTestId('trip-base-error')).toBeNull();
+    expect(screen.queryByTestId('trip-base-notrip')).toBeNull();
+    expect(curatedQueries).toEqual([]);
+    expect(screen.queryByTestId('curated-stay-browse-all')).toBeNull();
+  });
+
   it('여행이 없으면(딥링크 notrip) 목적지가 남아 있어도 인기 숙소를 묻지 않고 전체 보기도 없다', async () => {
     // 목적지·기간은 그대로 두고 만든 여행만 지운다 — 목적지가 비어서 0건인 것이 아니다.
     useTripWizardStore.setState({ createdTripId: undefined });
