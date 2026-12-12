@@ -443,7 +443,9 @@ describe('AssistantSheetPage · 카드 배선 (TRIP-1323)', () => {
       fireEvent.press(screen.getByTestId('assistant-scope-ota'));
     });
     // TRIP-1565 — 상세류(숙소)는 시트 위에 쌓는다. 이전 기대값은 mockReplace 였다.
-    expect(mockPush.mock.calls).toEqual([['/stays/stay-songjeong']]);
+    expect(mockPush.mock.calls).toEqual([
+      ['/stays/stay-songjeong?src=assistant'],
+    ]);
     expect(mockReplace).not.toHaveBeenCalled();
   });
 
@@ -1514,7 +1516,12 @@ describe('AssistantSheetPage · 이동 방식 (TRIP-1565)', () => {
   it.each([
     ['OPEN_PLACE', { poiId: 'poi-a' }, 'ITINERARY', '/explore/places/poi-a'],
     ['OPEN_PLACE', { poiId: 'poi-a' }, 'LIVE', '/trips/t1/live/place/poi-a'],
-    ['OPEN_OTA', { stayId: 'stay-1' }, 'ITINERARY', '/stays/stay-1'],
+    [
+      'OPEN_OTA',
+      { stayId: 'stay-1' },
+      'ITINERARY',
+      '/stays/stay-1?src=assistant',
+    ],
     ['OPEN_STYLE', {}, 'ITINERARY', '/records/style'],
     ['OPEN_TRIP_SUMMARY', {}, 'ITINERARY', '/trips/t1/records/summary'],
     [

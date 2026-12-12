@@ -74,10 +74,10 @@ describe('nextActionRoute (TRIP-1320)', () => {
     });
   });
 
-  it('OPEN_OTA 는 숙소 상세로 보낸다(제휴 고지를 건너뛰지 않게)', () => {
+  it('OPEN_OTA 는 숙소 상세로 보낸다(제휴 고지를 건너뛰지 않게) — 출처 src=assistant 를 싣는다(#2137)', () => {
     expect(route('OPEN_OTA', { stayId: 's1' })).toEqual({
       kind: 'route',
-      href: '/stays/s1',
+      href: '/stays/s1?src=assistant',
       mode: 'push',
     });
   });
@@ -134,7 +134,7 @@ describe('nextActionRoute (TRIP-1320)', () => {
   it('파라미터 값은 경로 조각으로 인코딩된다(경로 주입 금지)', () => {
     expect(route('OPEN_OTA', { stayId: '../admin?x=1' })).toEqual({
       kind: 'route',
-      href: '/stays/..%2Fadmin%3Fx%3D1',
+      href: '/stays/..%2Fadmin%3Fx%3D1?src=assistant',
       mode: 'push',
     });
   });

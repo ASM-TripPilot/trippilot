@@ -621,7 +621,7 @@ describe('TRIP-1582 · 빈 추천 → 인기 숙소', () => {
     fireEvent.press(screen.getByTestId('stay-ota-confirm'));
     await waitFor(() =>
       expect(mockOpenURL).toHaveBeenCalledWith(
-        `${BASE}/stays/TRIPCOM%3A123/outbound?checkin=2026-06-10&checkout=2026-06-12&adults=2`
+        `${BASE}/stays/TRIPCOM%3A123/outbound?checkin=2026-06-10&checkout=2026-06-12&adults=2&src=itinerary`
       )
     );
   });
@@ -642,7 +642,7 @@ describe('TRIP-1582 · 빈 추천 → 인기 숙소', () => {
     fireEvent.press(screen.getByTestId('stay-ota-confirm'));
     await waitFor(() =>
       expect(mockOpenURL).toHaveBeenCalledWith(
-        `${BASE}/stays/browse/outbound?region=${encodeURIComponent('부산')}&checkin=2026-06-10&checkout=2026-06-12&adults=2`
+        `${BASE}/stays/browse/outbound?region=${encodeURIComponent('부산')}&checkin=2026-06-10&checkout=2026-06-12&adults=2&src=itinerary`
       )
     );
   });

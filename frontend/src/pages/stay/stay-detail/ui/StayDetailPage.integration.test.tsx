@@ -74,7 +74,7 @@ jest.mock('@/shared/storage', () => ({
 }));
 
 // 호이스팅 예외 — 이름이 mock 으로 시작해야 한다(기존 통합테스트 관례).
-let mockSearchParams: { stayId?: string; item?: string } = {};
+let mockSearchParams: { stayId?: string; item?: string; src?: string } = {};
 const { push: mockPush, back: mockBack } = routerSpies;
 
 jest.mock('expo-router', () =>
@@ -565,6 +565,23 @@ describe('I4·I5 · 예약하기 → 제휴 시트 → 이동 (AC-8 · AC-9)', (
 
     await waitFor(() => expect(mockOpenURL).toHaveBeenCalledWith(OUTBOUND_URL));
     // 옛 W1 둘째 it 을 흡수했다(TRIP-1355) — 서버 아웃바운드 URL 만, 한 번만 연다(구글 검색 URL 이 아니다).
+    expect(mockOpenURL).toHaveBeenCalledTimes(1);
+  });
+
+  // #2137 — 들어온 화면이 `src` 파라미터로 출처를 싣는다. 주소는 신뢰 경계라 어휘 밖 값은 버리고 붙이지 않는다.
+  it.each([
+    ['search', `${OUTBOUND_URL}?src=search`],
+    ['assistant', `${OUTBOUND_URL}?src=assistant`],
+    ['evil&x=1', OUTBOUND_URL],
+  ])('I5-src · src=%s 로 들어오면 [이동]이 %s 를 연다', async (src, url) => {
+    mockSearchParams = { ...mockSearchParams, src };
+    render(<StayDetailPage />, { wrapper: createGcZeroWrapper() });
+    await ready();
+
+    fireEvent.press(screen.getByTestId('stay-detail-book'));
+    fireEvent.press(screen.getByTestId('stay-ota-confirm'));
+
+    await waitFor(() => expect(mockOpenURL).toHaveBeenCalledWith(url));
     expect(mockOpenURL).toHaveBeenCalledTimes(1);
   });
 });

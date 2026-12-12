@@ -33,6 +33,7 @@ import {
   useStayOutboundFlow,
   type OtaChoiceSheetProps,
   type OutboundQuery,
+  type OutboundSrc,
 } from '@/features/stay-outbound';
 
 export interface CuratedStaysProps {
@@ -44,6 +45,8 @@ export interface CuratedStaysProps {
   regionName?: string;
   /** 여행 맥락 — 값이 맞을 때만 아웃바운드 쿼리에 붙는다. */
   trip?: OutboundQuery;
+  /** 이 줄을 꽂은 화면 — 카드·전체 보기 아웃바운드의 `src`. */
+  src: OutboundSrc;
   variant: 'lane' | 'list' | 'sheet';
   /** 생략 = true. */
   showBrowseAll?: boolean;
@@ -78,7 +81,7 @@ const GUTTER = {
 export function useCuratedStaysController(
   props: CuratedStaysProps
 ): CuratedStaysController {
-  const { regionCode, city, regionName, trip } = props;
+  const { regionCode, city, regionName, trip, src } = props;
   // 정적 `router` 싱글턴 — 소비처 page(e02)의 통합 테스트 목이 `useRouter` 없이 정적 router 만 준다(StaySearchPage 선례).
   // 렌더 시점 1회 동기 판정(StayDetailPage 선례).
   const isAuthed = getAccessToken() !== null;
@@ -86,7 +89,7 @@ export function useCuratedStaysController(
   const { isSaved, save, remove, loadFailureConfirmed } = useSavedStays({
     isAuthed,
   });
-  const outbound = useStayOutboundFlow();
+  const outbound = useStayOutboundFlow(src);
   const [pendingStayId, setPendingStayId] = useState<string | null>(null);
 
   async function handleToggleSave(stay: CuratedStay): Promise<void> {

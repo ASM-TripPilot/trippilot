@@ -634,7 +634,7 @@ describe('담은 곳 메뉴 · ＋ 여행 만들기', () => {
 
 // TRIP-457 AC-6·7 · TRIP-940 — 상세가 GET /stays/{stayId} 로 스스로 조회하므로 item 을 싣지 않는다.
 describe('숙소 카드 press → 숙소 상세', () => {
-  it('카드를 누르면 stayId 만 실어 /stays/[stayId] 로 간다(item 없음)', () => {
+  it('카드를 누르면 stayId·출처(src=explore)만 실어 /stays/[stayId] 로 간다(item 없음)', () => {
     render(<ExploreLandingPage />);
 
     fireEvent.press(screen.getByTestId(`explore-stay-card-${KEY_A}`));
@@ -642,7 +642,7 @@ describe('숙소 카드 press → 숙소 상세', () => {
     // toHaveBeenCalledWith 는 재귀 비교라 params 에 item 이 더 붙으면 red 다.
     expect(mockPush).toHaveBeenCalledWith({
       pathname: '/stays/[stayId]',
-      params: { stayId: KEY_A },
+      params: { stayId: KEY_A, src: 'explore' },
     });
   });
 });
@@ -1200,7 +1200,7 @@ describe('지역 필터 — region 파라미터로 좁힌 d01', () => {
       fireEvent.press(screen.getByTestId(`explore-stay-card-${STAY_KEY}`));
       expect(mockPush).toHaveBeenLastCalledWith({
         pathname: '/stays/[stayId]',
-        params: { stayId: STAY_KEY },
+        params: { stayId: STAY_KEY, src: 'explore' },
       });
     });
 

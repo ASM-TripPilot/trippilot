@@ -205,7 +205,7 @@ describe('AC-012 · 숙소 모두 보기 → 창 안의 첫 카드는 무시된�
       expect(detailPushes()).toHaveLength(1);
       expect(mockPush).toHaveBeenCalledWith({
         pathname: '/stays/[stayId]',
-        params: { stayId: KEY_A },
+        params: { stayId: KEY_A, src: 'search' },
       });
     }
   );

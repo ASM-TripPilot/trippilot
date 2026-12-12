@@ -62,7 +62,7 @@ export function nextActionRoute(
       return route('/trips/new/step1');
     case 'OPEN_OTA':
       return params.stayId
-        ? route(`/stays/${seg(params.stayId)}`, 'push')
+        ? route(`/stays/${seg(params.stayId)}?src=assistant`, 'push')
         : null;
     case 'OPEN_PLACE':
       if (!params.poiId) return null;

@@ -285,7 +285,7 @@ describe('카드 → 상세 push (옛 .cardNav)', () => {
   describe('N1 · 카드 press → 상세 push (AC-5)', () => {
     // TRIP-940 AC-10 재작성 — 상세가 `GET /stays/{stayId}` 로 스스로 조회하므로 item(JSON) 을 싣지
     // 않는다(01b D0). toHaveBeenCalledWith 는 toEqual 과 같은 재귀 비교라 params 에 item 이 남으면 red.
-    it('카드를 누르면 stayKey 만 실어 /stays/[stayId] 로 push 한다(item 없음)', async () => {
+    it('카드를 누르면 stayKey·출처(src=search)만 실어 /stays/[stayId] 로 push 한다(item 없음)', async () => {
       render(<StaySearchPage />, { wrapper: createGcZeroWrapper() });
       await waitFor(() =>
         expect(screen.getByText(ITEM_A.name)).toBeOnTheScreen()
@@ -295,7 +295,7 @@ describe('카드 → 상세 push (옛 .cardNav)', () => {
 
       expect(mockPush).toHaveBeenCalledWith({
         pathname: '/stays/[stayId]',
-        params: { stayId: KEY_A },
+        params: { stayId: KEY_A, src: 'search' },
       });
     });
   });
@@ -1984,7 +1984,7 @@ describe('연타 관통 — 한 페이지 안에서 드러난 요소', () => {
     expect(detailPushes()).toHaveLength(1);
     expect(mockPush).toHaveBeenCalledWith({
       pathname: '/stays/[stayId]',
-      params: { stayId: KEY_LUX },
+      params: { stayId: KEY_LUX, src: 'search' },
     });
   });
 
@@ -2095,7 +2095,7 @@ describe('인기 숙소 줄 · 전체 보기 (TRIP-1581)', () => {
 
     await waitFor(() =>
       expect(mockOpenURL).toHaveBeenCalledWith(
-        `${BASE}/stays/browse/outbound?region=${encodeURIComponent('부산')}&regionCode=26`
+        `${BASE}/stays/browse/outbound?region=${encodeURIComponent('부산')}&regionCode=26&src=search`
       )
     );
   });
