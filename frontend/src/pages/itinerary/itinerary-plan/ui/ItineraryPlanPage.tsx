@@ -1,5 +1,5 @@
 import type { ReactElement, ReactNode } from 'react';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
@@ -44,6 +44,12 @@ import { guardPress, openPressGuardWindow } from '@/shared/lib/pressGuard';
 import { StateNotice, type StateNoticeAction } from '@/shared/ui/StateNotice';
 import { useSeoulToday } from '@/shared/lib/useSeoulToday';
 import { showToast } from '@/shared/ui/Toast';
+import { SAVED_LIST_LOAD_FAILED_TOAST } from '@/shared/ui/savedListLoadToast';
+import {
+  CuratedStaysSection,
+  CuratedStaysSheet,
+  useCuratedStaysController,
+} from '@/widgets/curated-stays';
 import { DistanceConnector } from '@/widgets/map-sheet-shell';
 import { MapSheetShell } from '@/widgets/map-sheet-shell';
 import { SheetHeader } from '@/widgets/map-sheet-shell';
@@ -241,6 +247,35 @@ export function ItineraryPlanPage({
   const bases = useTripBases(tripId);
   const savedStays = useSavedStays();
 
+  // 시트 맨 아래 인기 숙소 줄 — 거점 유무와 관계없이 보인다(아웃바운드 src=itinerary, #2137). 일정이 있는 얼굴에서만 묻고,
+  // 지역은 여행 첫 목적지(seq 최소 — 코드가 있으면 코드, 없으면 이름을 city 로, h15 와 같은 규칙)다. 인기 숙소엔 좌표가
+  // 없어 "동선 근처"가 아니라 지역 인기 숙소라고 말한다. 목적지를 모르면 전체 보기도 숨긴다(지역 없는 목록으로 새지 않게).
+  const destination =
+    state.kind === 'listed'
+      ? [...(trip.data?.destinations ?? [])].sort((a, b) => a.seq - b.seq)[0]
+      : undefined;
+  const curated = useCuratedStaysController({
+    regionCode: destination?.regionCode ?? undefined,
+    city: destination?.regionCode ? undefined : destination?.region,
+    regionName: destination?.region,
+    trip: trip.data && {
+      checkin: trip.data.startDate,
+      checkout: trip.data.endDate,
+      adults: trip.data.party,
+    },
+    src: 'itinerary',
+    variant: 'lane',
+    showBrowseAll: destination !== undefined,
+    title: destination && `${destination.region} 인기 숙소`,
+    testIDPrefix: 'itinerary-plan-curated',
+  });
+  // TRIP-1754 — 인기 숙소 하트가 그려질 때만, 저장 목록 확정 실패가 켜지는 순간 토스트 1회(h15 선례).
+  const curatedSavedListFailed =
+    !curated.hidden && curated.savedListFailureConfirmed;
+  useEffect(() => {
+    if (curatedSavedListFailed) showToast(SAVED_LIST_LOAD_FAILED_TOAST);
+  }, [curatedSavedListFailed]);
+
   // 여행 404(삭제)는 일정 조회와 무관하게 먼저 가른다 — 삭제된 여행은 일정도 404 라 notFound 가
   // 이기면 '일정 만들기'라는 거짓 다음 행동이 뜬다(INV-4). 캐시에 옛 trip.data 가 남아 있어도 오류로 판정.
   if (isNotFound(trip.error)) {
@@ -359,127 +394,132 @@ export function ItineraryPlanPage({
         : null;
 
   return (
-    <MapSheetShell
-      center={center}
-      pins={pins}
-      fitPins
-      // TRIP-1204 — 시트가 열린 채로도 손가락 확대·이동(셸 기본은 열림=잠금). 6-b 실기 전용.
-      mapViewOnly={false}
-      days={tabs.map((tab) => ({ label: `${tab.dayNumber}일차` }))}
-      selectedDayIndex={selectedDayIndex}
-      onSelectDay={setActiveDayIndex}
-      onBack={handleBack}
-      // 확정(h16)은 상단 뒤로 버튼 대신 하단 [돌아가기] CTA 로 일정 탭에 간다.
-      hideBack={isConfirmed}
-      header={
-        <SheetHeader
-          title={trip.data?.title ?? ''}
-          dayLabel={`${selectedDayNumber}일차`}
-          dateLabel={formatDraftDayHeader(selectedDate)}
-          meta={meta}
-          metaBelow={isConfirmed}
-        />
-      }
-      // 확정(h16)은 읽기전용이라 [일정 수정](h12)·[돌아가기](일정 탭) 2버튼. 미확정(h14)은
-      // [일정 저장하기] 1버튼 — PARTIAL(생성 중)이면 확정을 예방 잠근다(계약 409 의 클라 사본 · 01b D6).
-      // 공유 카드(j06) 진입은 여기서 뺐다(사용자 결정) — 여행 요약(j04)에서 들어간다.
-      cta={
-        isConfirmed
-          ? [
-              {
-                label: '일정 수정',
-                variant: 'outline',
-                onPress: () => goEdit(selectedDate),
-              },
-              {
-                label: '돌아가기',
-                variant: 'primary',
-                onPress: guardPress(handleBack),
-              },
-            ]
-          : [
-              {
-                label: '일정 확정하기',
-                variant: 'primary',
-                // TRIP-1013 #057 — '일정 저장하기'가 창을 열고, 창 안의 '일정 수정'(위 두 갈래)은 무시된다.
-                onPress: guardPress(handleConfirm),
-                // TRIP-1688 FV-TAP-01 — 요청 중엔 잠근다. 확정 응답이 창(400ms)보다 늦으면 가드만으로는 다시 누른 탭이
-                // POST 를 또 보내고, 그 409 가 확정된 화면에 실패 안내를 남긴다. 창 안(첫 렌더 전)은 가드가, 그 뒤는 이 비활성이 막는다.
-                disabled:
-                  isConfirmLocked(itinerary.data?.generationState) ||
-                  confirm.isPending,
-              },
-            ]
-      }
-    >
-      <View className="gap-md px-lg pb-2xl pt-xs">
-        {/* 확정 실패는 셸 안에서 침묵하지 않는다(INV-4) — 옛 TimelineScreen 이 그리던 testID 를 계승. */}
-        {confirmError !== null ? (
-          <View
-            testID="itinerary-confirm-error"
-            className="rounded-card border border-hairline bg-primary-pale px-md py-sm"
-          >
-            <Text className="font-noto text-label text-primary-text">
-              {confirmError}
-            </Text>
-          </View>
-        ) : null}
-        <UnplacedMustVisitNotice rows={unplacedRows} />
-        {slots.flatMap((slot, index) => {
-          // 전 슬롯 검증 시각 칩(BR-U3-07 · 01b D3). 비고정=범위(en-dash U+2013), 고정 숙소=단일 시각.
-          const timeLabel = slot.isFixed
-            ? slot.startAt.slice(0, 5)
-            : `${slot.startAt.slice(0, 5)}–${slot.endAt.slice(0, 5)}`;
-          const items: ReactElement[] = [
-            <SlotStopCard
-              // 순번을 섞는다 — 같은 날 같은 장소 2회(BR-U2-04 위반 데이터, TRIP-1296)면 poiId 만으론 겹친다. 끌어 옮기지 않는 목록이라 순번 key 가 안전하다.
-              key={sheetRowKeys(index, slot.poiId).card}
-              slot={slot}
-              date={selectedDate}
-              index={index}
-              timeLabel={timeLabel}
-              fixed={slot.isFixed}
-              subtitle={
-                // "…· 숙소 · 변경 불가" 부제는 **고정 숙소**에만(거점없음 판정 hasBase 의 슬롯 항과
-                // 같은 isFixed&&숙소 정의). 시각 고정 must-visit(비숙소)까지 붙이면 미술관을 "숙소"로
-                // 오표기한다(5-b 경고-1). 고정 비숙소는 부제 없음(정본 카피 부재).
-                slot.isFixed && slot.category === '숙소'
-                  ? fixedSlotSubtitle(slot.startAt)
-                  : undefined
-              }
-              // 휴관 경고는 확정(h16)에서 서버 신호 `openingHoursKnown === false` 일 때만(TRIP-801 D4·
-              // AC-4). 문구는 상수(요일 발명 금지). true/null/undefined·미확정 얼굴은 미주입=미렌더.
-              warning={
-                isConfirmed && slot.openingHoursKnown === false
-                  ? OPENING_HOURS_WARNING
-                  : undefined
-              }
-              // 위반은 휴관 경고와 달리 확정 여부로 가르지 않는다 — 데이터가 정한다(BR-U3-13 · TRIP-1008 Q3).
-              violation={violationNotice(slot)}
-            />,
-          ];
-          if (index < slots.length - 1) {
-            const nextSlot = slots[index + 1];
-            items.push(
-              <DistanceConnector
-                key={sheetRowKeys(index, slot.poiId).conn}
-                slotKey={buildSlotKey(selectedDate, slot.poiId)}
-                distanceRange={nextSlot.distanceRange}
-              />
-            );
-          }
-          return items;
-        })}
-        {/* 거점 없음 안내 카드(01b D4) — 시트 children 말미. h15 링크는 숨겼다(TRIP-1428 · 카드 머리 주석). */}
-        {baseNotice === null ? null : (
-          <NoBaseNoticeCard
-            unknown={baseNotice === 'unknown'}
-            onRetry={() => {
-              void bases.refetch();
-            }}
+    <>
+      <MapSheetShell
+        center={center}
+        pins={pins}
+        fitPins
+        // TRIP-1204 — 시트가 열린 채로도 손가락 확대·이동(셸 기본은 열림=잠금). 6-b 실기 전용.
+        mapViewOnly={false}
+        days={tabs.map((tab) => ({ label: `${tab.dayNumber}일차` }))}
+        selectedDayIndex={selectedDayIndex}
+        onSelectDay={setActiveDayIndex}
+        onBack={handleBack}
+        // 확정(h16)은 상단 뒤로 버튼 대신 하단 [돌아가기] CTA 로 일정 탭에 간다.
+        hideBack={isConfirmed}
+        header={
+          <SheetHeader
+            title={trip.data?.title ?? ''}
+            dayLabel={`${selectedDayNumber}일차`}
+            dateLabel={formatDraftDayHeader(selectedDate)}
+            meta={meta}
+            metaBelow={isConfirmed}
           />
-        )}
-      </View>
-    </MapSheetShell>
+        }
+        // 확정(h16)은 읽기전용이라 [일정 수정](h12)·[돌아가기](일정 탭) 2버튼. 미확정(h14)은
+        // [일정 저장하기] 1버튼 — PARTIAL(생성 중)이면 확정을 예방 잠근다(계약 409 의 클라 사본 · 01b D6).
+        // 공유 카드(j06) 진입은 여기서 뺐다(사용자 결정) — 여행 요약(j04)에서 들어간다.
+        cta={
+          isConfirmed
+            ? [
+                {
+                  label: '일정 수정',
+                  variant: 'outline',
+                  onPress: () => goEdit(selectedDate),
+                },
+                {
+                  label: '돌아가기',
+                  variant: 'primary',
+                  onPress: guardPress(handleBack),
+                },
+              ]
+            : [
+                {
+                  label: '일정 확정하기',
+                  variant: 'primary',
+                  // TRIP-1013 #057 — '일정 저장하기'가 창을 열고, 창 안의 '일정 수정'(위 두 갈래)은 무시된다.
+                  onPress: guardPress(handleConfirm),
+                  // TRIP-1688 FV-TAP-01 — 요청 중엔 잠근다. 확정 응답이 창(400ms)보다 늦으면 가드만으로는 다시 누른 탭이
+                  // POST 를 또 보내고, 그 409 가 확정된 화면에 실패 안내를 남긴다. 창 안(첫 렌더 전)은 가드가, 그 뒤는 이 비활성이 막는다.
+                  disabled:
+                    isConfirmLocked(itinerary.data?.generationState) ||
+                    confirm.isPending,
+                },
+              ]
+        }
+      >
+        <View className="gap-md px-lg pb-2xl pt-xs">
+          {/* 확정 실패는 셸 안에서 침묵하지 않는다(INV-4) — 옛 TimelineScreen 이 그리던 testID 를 계승. */}
+          {confirmError !== null ? (
+            <View
+              testID="itinerary-confirm-error"
+              className="rounded-card border border-hairline bg-primary-pale px-md py-sm"
+            >
+              <Text className="font-noto text-label text-primary-text">
+                {confirmError}
+              </Text>
+            </View>
+          ) : null}
+          <UnplacedMustVisitNotice rows={unplacedRows} />
+          {slots.flatMap((slot, index) => {
+            // 전 슬롯 검증 시각 칩(BR-U3-07 · 01b D3). 비고정=범위(en-dash U+2013), 고정 숙소=단일 시각.
+            const timeLabel = slot.isFixed
+              ? slot.startAt.slice(0, 5)
+              : `${slot.startAt.slice(0, 5)}–${slot.endAt.slice(0, 5)}`;
+            const items: ReactElement[] = [
+              <SlotStopCard
+                // 순번을 섞는다 — 같은 날 같은 장소 2회(BR-U2-04 위반 데이터, TRIP-1296)면 poiId 만으론 겹친다. 끌어 옮기지 않는 목록이라 순번 key 가 안전하다.
+                key={sheetRowKeys(index, slot.poiId).card}
+                slot={slot}
+                date={selectedDate}
+                index={index}
+                timeLabel={timeLabel}
+                fixed={slot.isFixed}
+                subtitle={
+                  // "…· 숙소 · 변경 불가" 부제는 **고정 숙소**에만(거점없음 판정 hasBase 의 슬롯 항과
+                  // 같은 isFixed&&숙소 정의). 시각 고정 must-visit(비숙소)까지 붙이면 미술관을 "숙소"로
+                  // 오표기한다(5-b 경고-1). 고정 비숙소는 부제 없음(정본 카피 부재).
+                  slot.isFixed && slot.category === '숙소'
+                    ? fixedSlotSubtitle(slot.startAt)
+                    : undefined
+                }
+                // 휴관 경고는 확정(h16)에서 서버 신호 `openingHoursKnown === false` 일 때만(TRIP-801 D4·
+                // AC-4). 문구는 상수(요일 발명 금지). true/null/undefined·미확정 얼굴은 미주입=미렌더.
+                warning={
+                  isConfirmed && slot.openingHoursKnown === false
+                    ? OPENING_HOURS_WARNING
+                    : undefined
+                }
+                // 위반은 휴관 경고와 달리 확정 여부로 가르지 않는다 — 데이터가 정한다(BR-U3-13 · TRIP-1008 Q3).
+                violation={violationNotice(slot)}
+              />,
+            ];
+            if (index < slots.length - 1) {
+              const nextSlot = slots[index + 1];
+              items.push(
+                <DistanceConnector
+                  key={sheetRowKeys(index, slot.poiId).conn}
+                  slotKey={buildSlotKey(selectedDate, slot.poiId)}
+                  distanceRange={nextSlot.distanceRange}
+                />
+              );
+            }
+            return items;
+          })}
+          {/* 거점 없음 안내 카드(01b D4) — 시트 children 말미. h15 링크는 숨겼다(TRIP-1428 · 카드 머리 주석). */}
+          {baseNotice === null ? null : (
+            <NoBaseNoticeCard
+              unknown={baseNotice === 'unknown'}
+              onRetry={() => {
+                void bases.refetch();
+              }}
+            />
+          )}
+          <CuratedStaysSection controller={curated} />
+        </View>
+      </MapSheetShell>
+      {/* 제휴 고지 시트는 셸 밖 화면 루트 형제 — 셸 시트 안에 두면 그 내용에 갇힌다(TRIP-1580). */}
+      <CuratedStaysSheet controller={curated} />
+    </>
   );
 }
