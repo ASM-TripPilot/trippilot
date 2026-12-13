@@ -77,31 +77,35 @@ class TripService(
         require(dailyCreateLimit >= 1) { "하루 여행 생성 상한($dailyCreateLimit)은 1 이상이어야 합니다." }
     }
 
-    /** 잠금→세기→저장이 한 트랜잭션이다([guardDailyCreateLimit]) — 목적지 판정은 잠그기 전에 끝낸다. */
-    @Transactional
+    /**
+     * 잠금→세기→저장만 한 트랜잭션이다([guardDailyCreateLimit]). **목적지 판정은 트랜잭션 밖에서** 먼저 끝낸다 — 카탈로그 밖
+     * 이름이면 지오코딩 HTTP 를 부르는데(`DestinationService` 주석), 그 안에서 돌면 벤더가 느린 동안 DB 연결을 쥐어 엉터리
+     * 지역명 몇 건으로 풀이 벤더 지연에 묶인다.
+     */
     fun create(accountId: UUID, cmd: CreateTripCommand): Trip {
         requireSupportedDestinations(cmd.destinations)
         val destinations = withRegionCodes(cmd.destinations)
-        guardDailyCreateLimit(accountId)
-        return repo.save(
-            Trip.create(
-                accountId, cmd.title, cmd.startDate, cmd.endDate, cmd.party, cmd.companionType,
-                cmd.budgetTotal, cmd.preferenceSnapshot, destinations, clock.instant(),
-                cmd.dayWindow,
-            ),
-        )
+        return repo.withAccountLock(accountId) {
+            guardDailyCreateLimit(accountId)
+            repo.save(
+                Trip.create(
+                    accountId, cmd.title, cmd.startDate, cmd.endDate, cmd.party, cmd.companionType,
+                    cmd.budgetTotal, cmd.preferenceSnapshot, destinations, clock.instant(),
+                    cmd.dayWindow,
+                ),
+            )
+        }
     }
 
     /**
      * 계정당 하루 여행 생성 수. 운영 12/8 에 한 계정이 2분 만에 1,142건을 만들었다 — 게이트웨이 상한은 IP 단위(초당 10)라
      * 한 계정이 그 안에서 얼마든지 만들 수 있었다. 하루의 경계는 일정 생성 상한(TRIP-1314)과 같은 **KST 자정**이다.
      *
-     * **세기 전에 계정 잠금을 문다.** 세기와 저장 사이가 열려 있으면 같은 수를 본 동시 요청이 함께 통과한다 —
-     * 실측(검수, 잠금 없던 첫 판): 한 계정 동시 60건 → 201 이 59~60건, 200건 → 191건. 그 공격이 바로 병렬이었다.
-     * 잠금은 [create] 의 트랜잭션이 끝날 때(저장 커밋 뒤) 풀리므로 다음 요청은 방금 저장된 행까지 센다.
+     * **계정 잠금 안에서만 부른다**([TripRepository.withAccountLock]). 세기와 저장 사이가 열려 있으면 같은 수를 본 동시 요청이
+     * 함께 통과한다 — 실측(검수, 잠금 없던 첫 판): 한 계정 동시 60건 → 201 이 59~60건, 200건 → 191건. 그 공격이 바로 병렬이었다.
+     * 잠금은 저장이 커밋될 때 풀리므로 다음 요청은 방금 저장된 행까지 센다.
      */
     private fun guardDailyCreateLimit(accountId: UUID) {
-        repo.lockAccount(accountId)
         val now = clock.instant()
         val today = now.atZone(TRAVEL_ZONE).toLocalDate()
         if (repo.countCreatedSince(accountId, today.atStartOfDay(TRAVEL_ZONE).toInstant()) < dailyCreateLimit) return

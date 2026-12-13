@@ -11,7 +11,6 @@ import org.springframework.data.jpa.repository.Modifying
 import org.springframework.data.jpa.repository.Query
 import org.springframework.data.repository.query.Param
 import org.springframework.stereotype.Component
-import org.springframework.transaction.annotation.Propagation
 import org.springframework.transaction.annotation.Transactional
 import java.time.Instant
 import java.util.UUID
@@ -63,11 +62,12 @@ class TripRepositoryAdapter(
     override fun countCreatedSince(accountId: UUID, since: Instant): Long =
         trips.countByAccountIdAndCreatedAtGreaterThanEqual(accountId, since)
 
-    // 트랜잭션 밖에서 부르면 문장이 끝나자마자 풀려 아무것도 줄 세우지 않는다 — MANDATORY 로 그 호출을 터뜨린다.
+    // 잠금과 [block] 의 쓰기가 한 트랜잭션이다 — 따로면 잠금이 문장 끝에 바로 풀려 아무것도 줄 세우지 않는다.
     // UUID 를 int 로 접어 다른 계정과 키가 겹칠 수 있다 — 잠깐 같이 줄을 설 뿐 틀린 결과는 없다(일정 생성 잠금과 같다).
-    @Transactional(propagation = Propagation.MANDATORY)
-    override fun lockAccount(accountId: UUID) {
+    @Transactional
+    override fun <T> withAccountLock(accountId: UUID, block: () -> T): T {
         trips.advisoryXactLock(LOCK_NAMESPACE, accountId.hashCode())
+        return block()
     }
 
     private fun Trip.toEntity() = TripEntity(
@@ -91,5 +91,5 @@ class TripRepositoryAdapter(
     }
 }
 
-/** 다른 모듈의 권고 잠금 이름공간(403 생성 세션 · 816 도우미 · 828·829 회고 · 0x4E50·0x4E53 알림)과 겹치지 않게. */
+/** 다른 모듈의 권고 잠금 이름공간(403 생성 세션 · 816 도우미 · 828·829 회고 · 1412 일정 쓰기 · 1689 동의 쓰기 · 0x4E50·0x4E53 알림)과 겹치지 않게. */
 private const val LOCK_NAMESPACE = 1208

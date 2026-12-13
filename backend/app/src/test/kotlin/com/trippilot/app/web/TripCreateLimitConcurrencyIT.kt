@@ -10,7 +10,14 @@ import io.kotest.matchers.shouldBe
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.beans.factory.annotation.Value
+import com.trippilot.placedata.api.DestinationCheck
+import com.trippilot.placedata.api.DestinationFacade
 import org.springframework.boot.test.context.SpringBootTest
+import org.springframework.boot.test.context.TestConfiguration
+import org.springframework.context.annotation.Bean
+import org.springframework.context.annotation.Import
+import org.springframework.context.annotation.Primary
+import org.springframework.transaction.support.TransactionSynchronizationManager
 import org.springframework.test.annotation.DirtiesContext
 import org.springframework.test.context.TestPropertySource
 import java.net.URI
@@ -18,6 +25,7 @@ import java.net.http.HttpClient
 import java.net.http.HttpRequest
 import java.net.http.HttpResponse
 import java.time.Instant
+import java.util.concurrent.ConcurrentLinkedQueue
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
@@ -33,6 +41,8 @@ import java.util.concurrent.TimeUnit
  * - **상한을 3 으로** — 동시 요청이 상한보다 충분히 많아야 잠금 없는 판이 매번 넘는다. 상한 20 으로 그러려면 풀이 60 을
  *   넘는데, 컨테이너 하나(max_connections 100)를 캐시된 컨텍스트 전부가 나눠 써 뒤 IT 의 기동이 커넥션 슬롯을 못 얻었다(실측).
  * - **[DirtiesContext]** — 이 컨텍스트는 다른 IT 와 설정이 달라 재사용되지 않는다. 캐시에 남으면 큰 풀을 쥔 채 남는다.
+ *
+ * 목적지 판정은 [TxRecordingDestinations] 로 바꿔 둔다 — 판정이 트랜잭션 밖에서 도는지를 같은 실 배선에서 본다.
  */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 @TestPropertySource(
@@ -42,6 +52,7 @@ import java.util.concurrent.TimeUnit
     ],
 )
 @DirtiesContext
+@Import(TripCreateLimitConcurrencyIT.RecordingDestinationsConfig::class)
 class TripCreateLimitConcurrencyIT : AbstractPostgresIntegrationTest() {
 
     @Value("\${local.server.port}")
@@ -49,6 +60,7 @@ class TripCreateLimitConcurrencyIT : AbstractPostgresIntegrationTest() {
 
     @Autowired private lateinit var accessTokenIssuer: AccessTokenIssuer
     @Autowired private lateinit var accounts: AccountRepository
+    @Autowired private lateinit var destinations: TxRecordingDestinations
 
     private val client: HttpClient = HttpClient.newBuilder().version(HttpClient.Version.HTTP_1_1).build()
 
@@ -87,6 +99,36 @@ class TripCreateLimitConcurrencyIT : AbstractPostgresIntegrationTest() {
             codes.count { it == 201 } shouldBe DAILY_LIMIT
             codes.count { it == 429 } shouldBe CONCURRENT - DAILY_LIMIT
         }
+    }
+
+    /**
+     * 카탈로그 밖 이름이면 판정이 지오코딩 HTTP(연결 3초 + 읽기 5초)를 부른다 — 트랜잭션 안에서 돌면 그동안 DB 연결을 쥐어
+     * 엉터리 지역명 몇 건으로 풀(운영 10)이 벤더 지연에 묶인다(검수 확정, `DestinationService` 주석이 경고하는 함정).
+     */
+    @Test
+    fun `목적지 판정은 트랜잭션 밖에서 돈다 — 지오코딩을 기다리는 동안 DB 연결을 쥐지 않게`() {
+        destinations.inTransaction.clear()
+
+        createTrip(newToken()) shouldBe 201
+
+        destinations.inTransaction.toList() shouldBe listOf(false)
+    }
+
+    /** 판정마다 그때 실제 트랜잭션이 열려 있었는지 남긴다. 판정 결과는 늘 지원 지역이다. */
+    class TxRecordingDestinations : DestinationFacade {
+        val inTransaction = ConcurrentLinkedQueue<Boolean>()
+
+        override fun check(region: String): DestinationCheck {
+            inTransaction += TransactionSynchronizationManager.isActualTransactionActive()
+            return DestinationCheck.SUPPORTED
+        }
+    }
+
+    @TestConfiguration
+    class RecordingDestinationsConfig {
+        @Bean
+        @Primary
+        fun recordingDestinations() = TxRecordingDestinations()
     }
 
     private companion object {

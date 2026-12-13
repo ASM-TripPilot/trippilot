@@ -12,6 +12,6 @@ interface TripRepository {
     /** [since] 이후에 만든 여행 수 — **지운 여행도 센다**(만들고 지우기를 되풀이해 상한을 비켜 가지 못하게). */
     fun countCreatedSince(accountId: UUID, since: Instant): Long
 
-    /** 이 계정의 여행 생성을 줄 세운다 — 트랜잭션 범위 잠금이라 **트랜잭션 안에서만** 부른다(밖이면 실패한다). */
-    fun lockAccount(accountId: UUID)
+    /** 이 계정의 여행 생성을 줄 세운 채 [block] 을 한 트랜잭션에서 돌린다 — 잠금은 커밋 때 풀린다. [block] 안에서 외부 호출 금지. */
+    fun <T> withAccountLock(accountId: UUID, block: () -> T): T
 }

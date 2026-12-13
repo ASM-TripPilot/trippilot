@@ -39,7 +39,7 @@ private class FakeRepo : TripRepository {
     override fun findByAccount(accountId: UUID) = store.values.filter { it.accountId == accountId }
     override fun countCreatedSince(accountId: UUID, since: Instant) =
         store.values.count { it.accountId == accountId && it.createdAt >= since }.toLong()
-    override fun lockAccount(accountId: UUID) = Unit
+    override fun <T> withAccountLock(accountId: UUID, block: () -> T): T = block()
 }
 
 /** 발행만 삼키는 싱크 — 발행 여부는 삭제 스펙이 따로 본다(TRIP-1061). */

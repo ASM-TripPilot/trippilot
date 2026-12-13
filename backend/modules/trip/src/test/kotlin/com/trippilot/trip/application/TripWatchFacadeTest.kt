@@ -36,7 +36,7 @@ class TripWatchFacadeTest : StringSpec({
         override fun findById(tripId: UUID) = error("감시 조회는 여행 저장소를 쓰지 않습니다.")
         override fun findByAccount(accountId: UUID) = error("감시 조회는 여행 저장소를 쓰지 않습니다.")
         override fun countCreatedSince(accountId: UUID, since: java.time.Instant) = error("감시 조회는 여행 저장소를 쓰지 않습니다.")
-        override fun lockAccount(accountId: UUID) = error("감시 조회는 여행 저장소를 쓰지 않습니다.")
+        override fun <T> withAccountLock(accountId: UUID, block: () -> T): T = error("감시 조회는 여행 저장소를 쓰지 않습니다.")
     }
     val noMustVisits = object : MustVisitRepository {
         override fun save(mustVisit: MustVisit) = error("쓰지 않습니다.")
