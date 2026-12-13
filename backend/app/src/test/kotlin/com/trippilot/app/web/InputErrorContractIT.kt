@@ -192,6 +192,28 @@ class InputErrorContractIT : AbstractPostgresIntegrationTest() {
         body["error"]["fields"][0]["field"].asText() shouldBe "dayDate"
     }
 
+    // ── JSON 이 아닌 Content-Type 415 ─────────────────────────────────────────────────────────────
+    //
+    // 실측(수정 전, 운영 12/8): `POST /trips`·`POST /assistant/sessions/{id}/turns` 에 form·octet-stream 본문이 오면
+    // 500 INTERNAL + ERROR 로그였다 — 그날 500 10건이 전부 이것이었다.
+
+    @Test
+    fun `JSON 이 아닌 Content-Type 으로 보내면 415 와 Accept 다`() {
+        for (type in listOf(MediaType.APPLICATION_FORM_URLENCODED, MediaType.APPLICATION_OCTET_STREAM)) withClue(type) {
+            val res = RestClient.builder().baseUrl("http://localhost:$port").build()
+                .post().uri("/api/v1/trips").header("Authorization", "Bearer ${newToken()}")
+                .contentType(type).body("title=a")
+                .retrieve().onStatus({ it.is4xxClientError || it.is5xxServerError }, { _, _ -> })
+                .toEntity(String::class.java)
+            val body = parse(res.body)
+
+            res.statusCode.value() shouldBe 415
+            (MediaType.APPLICATION_JSON in res.headers.accept) shouldBe true
+            body["error"]["code"].asText() shouldBe "VALIDATION_ERROR"
+            body["error"]["traceId"].asText().shouldNotBeBlank()
+        }
+    }
+
     // ── TRIP-1473 · NUL(U+0000) — 요청을 읽는 자리에서 400 ──────────────────────────────────────
     //
     // 실측(수정 전): 값·키·질의의 NUL 이 전부 500 INTERNAL 이었다 — PostgreSQL 이 text 에 NUL 을 못 넣고 jsonb 도

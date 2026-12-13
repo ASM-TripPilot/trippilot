@@ -22,6 +22,7 @@ import org.springframework.http.HttpStatus
 import org.springframework.http.ResponseEntity
 import org.springframework.http.converter.HttpMessageNotReadableException
 import org.springframework.security.web.firewall.RequestRejectedException
+import org.springframework.web.HttpMediaTypeNotSupportedException
 import org.springframework.web.HttpRequestMethodNotSupportedException
 import org.springframework.web.bind.MethodArgumentNotValidException
 import org.springframework.web.bind.MissingServletRequestParameterException
@@ -178,6 +179,21 @@ class GlobalExceptionHandler {
             ErrorResponse.Body(ErrorCode.VALIDATION_ERROR.name, "허용되지 않는 요청 방식입니다.", traceId(), null),
         )
         return ResponseEntity.status(HttpStatus.METHOD_NOT_ALLOWED).headers(ex.headers).body(body)
+    }
+
+    /**
+     * JSON 을 받는 자리에 다른 Content-Type → **415** + `Accept`.
+     *
+     * [handleMethodNotAllowed] 와 같은 실패 형태다 — 운영 12/8 에 `POST /trips`·도우미 대화 턴으로 form·octet-stream 본문이 와
+     * 500 + ERROR 로그였고, 그날 500 10건이 전부 이것이었다. 코드는 같은 이유로 `VALIDATION_ERROR` 다.
+     */
+    @ExceptionHandler(HttpMediaTypeNotSupportedException::class)
+    fun handleMediaTypeNotSupported(ex: HttpMediaTypeNotSupportedException): ResponseEntity<ErrorResponse> {
+        log.warn("지원하지 않는 Content-Type: {}", ex.contentType)
+        val body = ErrorResponse(
+            ErrorResponse.Body(ErrorCode.VALIDATION_ERROR.name, "지원하지 않는 요청 형식입니다.", traceId(), null),
+        )
+        return ResponseEntity.status(HttpStatus.UNSUPPORTED_MEDIA_TYPE).headers(ex.headers).body(body)
     }
 
     /**
