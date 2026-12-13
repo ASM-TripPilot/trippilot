@@ -2831,7 +2831,7 @@ components:
         companionType: { allOf: [{ $ref: '#/components/schemas/CompanionType' }], nullable: true }
         budgetTotal: { type: integer, format: int64, nullable: true }
         preferenceSnapshot: { $ref: '#/components/schemas/TripPreferenceSnapshot' }
-        destinations: { type: array, items: { $ref: '#/components/schemas/TripDestination' } }
+        destinations: { type: array, maxItems: 10, items: { $ref: '#/components/schemas/TripDestination' } }
         dayStartAt:
           type: string
           format: time
@@ -2883,7 +2883,7 @@ components:
         party: { type: integer, default: 1 }
         companionType: { allOf: [{ $ref: '#/components/schemas/CompanionType' }], nullable: true }
         budgetTotal: { type: integer, format: int64, nullable: true }
-        destinations: { type: array, items: { $ref: '#/components/schemas/TripDestination' } }
+        destinations: { type: array, maxItems: 10, items: { $ref: '#/components/schemas/TripDestination' } }
         dayStartAt:
           type: string
           format: time
