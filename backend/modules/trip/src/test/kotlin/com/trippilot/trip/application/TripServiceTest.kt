@@ -2,6 +2,7 @@ package com.trippilot.trip.application
 
 import com.trippilot.core.error.ConflictDetected
 import com.trippilot.core.error.ErrorCode
+import com.trippilot.core.error.RateLimited
 import com.trippilot.core.error.ResourceNotFound
 import com.trippilot.core.error.ValidationFailed
 import com.trippilot.trip.api.event.TripPeriodChanged
@@ -36,6 +37,8 @@ private class FakeRepo : TripRepository {
     override fun save(trip: Trip) = trip.also { store[it.tripId] = it }
     override fun findById(tripId: UUID) = store[tripId]
     override fun findByAccount(accountId: UUID) = store.values.filter { it.accountId == accountId }
+    override fun countCreatedSince(accountId: UUID, since: Instant) =
+        store.values.count { it.accountId == accountId && it.createdAt >= since }.toLong()
 }
 
 /** 발행만 삼키는 싱크 — 발행 여부는 삭제 스펙이 따로 본다(TRIP-1061). */
@@ -90,6 +93,47 @@ class TripServiceTest : StringSpec({
         t.preferenceSnapshot["pace"] shouldBe "알차게"
         svc.get(acc, t.tripId).party shouldBe 2
         svc.list(acc).size shouldBe 1
+    }
+
+    // ── 계정당 하루 여행 생성 수(운영 12/8: 한 계정이 2분에 1,142건) ──────────────────────────────
+
+    // 2026-12-15 00:30 KST — UTC 로는 아직 12-14 라, UTC 날짜로 자르면 아래 "어제" 여행이 오늘로 세진다.
+    val kstJustAfterMidnight = Clock.fixed(Instant.parse("2026-12-14T15:30:00Z"), ZoneOffset.UTC)
+    fun limited(repo: FakeRepo, at: Clock = kstJustAfterMidnight) =
+        TripService(repo, FakeDomestic(), FakeRegions(), NoTripEvents, at, FakePlan(), PeriodMustVisits(), dailyCreateLimit = 2)
+
+    "하루 상한을 넘긴 생성은 TRIP_CREATE_DAILY_LIMIT 429 이고 Retry-After 는 KST 자정까지다" {
+        val svc = limited(FakeRepo())
+        repeat(2) { svc.create(acc, cmd()) }
+
+        val ex = shouldThrow<RateLimited> { svc.create(acc, cmd()) }
+        ex.errorCode shouldBe ErrorCode.TRIP_CREATE_DAILY_LIMIT
+        ex.retryAfterSeconds shouldBe 23 * 3600L + 30 * 60   // 00:30 → 다음 자정
+        ex.message!! shouldContain "2개"
+    }
+
+    "지운 여행도 센다 — 만들고 지우기를 되풀이해 상한을 비켜 가지 못한다" {
+        val svc = limited(FakeRepo())
+        svc.delete(acc, svc.create(acc, cmd()).tripId)
+        svc.create(acc, cmd())
+
+        shouldThrow<RateLimited> { svc.create(acc, cmd()) }
+    }
+
+    "KST 로 어제 만든 여행은 세지 않는다" {
+        val repo = FakeRepo()
+        // 2026-12-14 23:59 KST(UTC 같은 날 14:59) — 오늘(12-15 KST) 것이 아니다.
+        val yesterday = limited(repo, Clock.fixed(Instant.parse("2026-12-14T14:59:00Z"), ZoneOffset.UTC))
+        repeat(2) { yesterday.create(acc, cmd()) }
+
+        limited(repo).create(acc, cmd()).accountId shouldBe acc
+    }
+
+    "상한은 계정마다 따로다" {
+        val svc = limited(FakeRepo())
+        repeat(2) { svc.create(acc, cmd()) }
+
+        svc.create(other, cmd()).accountId shouldBe other
     }
 
     "타 계정 리소스는 404" {

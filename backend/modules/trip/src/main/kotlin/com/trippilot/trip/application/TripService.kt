@@ -3,6 +3,7 @@ package com.trippilot.trip.application
 import com.trippilot.core.error.ConflictDetected
 import com.trippilot.core.error.ErrorCode
 import com.trippilot.core.error.FieldError
+import com.trippilot.core.error.RateLimited
 import com.trippilot.core.error.ResourceNotFound
 import com.trippilot.core.error.ValidationFailed
 import com.trippilot.core.event.DomainEventPublisher
@@ -19,9 +20,12 @@ import com.trippilot.trip.domain.TripDayWindow
 import com.trippilot.trip.domain.TripDestination
 import com.trippilot.trip.domain.TripPeriodShiftPort
 import com.trippilot.trip.domain.TripRepository
+import org.springframework.beans.factory.annotation.Value
 import org.springframework.stereotype.Service
 import java.time.Clock
+import java.time.Duration
 import java.time.LocalDate
+import java.time.ZoneId
 import java.time.temporal.ChronoUnit
 import java.util.UUID
 
@@ -65,8 +69,16 @@ class TripService(
     private val clock: Clock,
     private val periodShift: TripPeriodShiftPort,
     private val mustVisits: MustVisitRepository,
+    /** 계정당 하루 여행 생성 수(2026-12-13 사용자 결정 20) — [guardDailyCreateLimit]. */
+    @Value("\${trippilot.trip.daily-create-limit:20}") private val dailyCreateLimit: Int = 20,
 ) {
+    init {
+        // 0 이하면 아무도 여행을 못 만든다 — 끄려는 의도였다면 조용히 전면 차단이 된다.
+        require(dailyCreateLimit >= 1) { "하루 여행 생성 상한($dailyCreateLimit)은 1 이상이어야 합니다." }
+    }
+
     fun create(accountId: UUID, cmd: CreateTripCommand): Trip {
+        guardDailyCreateLimit(accountId)
         requireSupportedDestinations(cmd.destinations)
         return repo.save(
             Trip.create(
@@ -74,6 +86,27 @@ class TripService(
                 cmd.budgetTotal, cmd.preferenceSnapshot, withRegionCodes(cmd.destinations), clock.instant(),
                 cmd.dayWindow,
             ),
+        )
+    }
+
+    /**
+     * 계정당 하루 여행 생성 수. 운영 12/8 에 한 계정이 2분 만에 1,142건을 만들었다 — 게이트웨이 상한은 IP 단위(초당 10)라
+     * 한 계정이 그 안에서 얼마든지 만들 수 있었다. 하루의 경계는 일정 생성 상한(TRIP-1314)과 같은 **KST 자정**이다.
+     *
+     * ponytail: 세고→저장 사이를 잠그지 않는다. 동시 요청이 같은 수를 보면 그 수만큼 넘는다 — 남용을 묶는 상한이라
+     * 몇 건 넘는 것은 둔다. 정확히 막아야 하면 일정 생성처럼 계정 잠금을 문다.
+     */
+    private fun guardDailyCreateLimit(accountId: UUID) {
+        val now = clock.instant()
+        val today = now.atZone(TRAVEL_ZONE).toLocalDate()
+        if (repo.countCreatedSince(accountId, today.atStartOfDay(TRAVEL_ZONE).toInstant()) < dailyCreateLimit) return
+
+        val nextDay = today.plusDays(1).atStartOfDay(TRAVEL_ZONE).toInstant()
+        throw RateLimited(
+            // 자정 직전 1초 미만에 0 이 나가면 클라가 즉시 재시도한다 — 올림해 최소 1초.
+            retryAfterSeconds = Duration.between(now, nextDay).seconds.coerceAtLeast(1),
+            message = "오늘은 여행을 ${dailyCreateLimit}개까지 만들 수 있어요. 내일 0시부터 다시 만들 수 있어요.",
+            errorCode = ErrorCode.TRIP_CREATE_DAILY_LIMIT,
         )
     }
 
@@ -213,5 +246,9 @@ class TripService(
         val trip = repo.findById(tripId)?.takeIf { it.deletedAt == null } ?: throw ResourceNotFound()
         if (trip.accountId != accountId) throw ResourceNotFound()
         return trip
+    }
+
+    private companion object {
+        val TRAVEL_ZONE: ZoneId = ZoneId.of("Asia/Seoul")
     }
 }

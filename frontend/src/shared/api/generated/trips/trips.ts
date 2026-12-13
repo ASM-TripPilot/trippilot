@@ -116,7 +116,7 @@ export const postTrips = (
 };
 
 export const getPostTripsMutationOptions = <
-  TError = ValidationErrorResponse,
+  TError = ValidationErrorResponse | ErrorResponse,
   TContext = unknown,
 >(options?: {
   mutation?: UseMutationOptions<
@@ -156,13 +156,13 @@ export type PostTripsMutationResult = NonNullable<
   Awaited<ReturnType<typeof postTrips>>
 >;
 export type PostTripsMutationBody = CreateTripRequest;
-export type PostTripsMutationError = ValidationErrorResponse;
+export type PostTripsMutationError = ValidationErrorResponse | ErrorResponse;
 
 /**
  * @summary 여행 생성(다도시·국내강제·날짜/Σnights 검증 · 취향 동결)
  */
 export const usePostTrips = <
-  TError = ValidationErrorResponse,
+  TError = ValidationErrorResponse | ErrorResponse,
   TContext = unknown,
 >(
   options?: {

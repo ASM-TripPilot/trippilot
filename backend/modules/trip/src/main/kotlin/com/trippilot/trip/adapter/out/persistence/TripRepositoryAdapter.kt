@@ -12,10 +12,12 @@ import org.springframework.data.jpa.repository.Query
 import org.springframework.data.repository.query.Param
 import org.springframework.stereotype.Component
 import org.springframework.transaction.annotation.Transactional
+import java.time.Instant
 import java.util.UUID
 
 interface TripJpaRepository : JpaRepository<TripEntity, UUID> {
     fun findByAccountId(accountId: UUID): List<TripEntity>
+    fun countByAccountIdAndCreatedAtGreaterThanEqual(accountId: UUID, since: Instant): Long
 }
 
 interface TripDestinationJpaRepository : JpaRepository<TripDestinationEntity, UUID> {
@@ -51,6 +53,10 @@ class TripRepositoryAdapter(
 
     @Transactional(readOnly = true)
     override fun findByAccount(accountId: UUID): List<Trip> = trips.findByAccountId(accountId).map { it.toDomain() }
+
+    @Transactional(readOnly = true)
+    override fun countCreatedSince(accountId: UUID, since: Instant): Long =
+        trips.countByAccountIdAndCreatedAtGreaterThanEqual(accountId, since)
 
     private fun Trip.toEntity() = TripEntity(
         tripId = tripId, accountId = accountId, title = title, startDate = startDate, endDate = endDate,
