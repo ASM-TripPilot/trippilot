@@ -9,6 +9,7 @@ import com.trippilot.security.AccessTokenIssuer
 import com.trippilot.testsupport.AbstractPostgresIntegrationTest
 import io.kotest.assertions.withClue
 import io.kotest.matchers.shouldBe
+import io.kotest.matchers.string.shouldContain
 import io.kotest.matchers.string.shouldNotBeBlank
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
@@ -190,6 +191,44 @@ class InputErrorContractIT : AbstractPostgresIntegrationTest() {
         status shouldBe 400
         body["error"]["code"].asText() shouldBe "VALIDATION_ERROR"
         body["error"]["fields"][0]["field"].asText() shouldBe "dayDate"
+    }
+
+    // ── JSON 이 아닌 Content-Type 415 ─────────────────────────────────────────────────────────────
+    //
+    // 실측(수정 전, 운영 12/8): `POST /trips`·`POST /assistant/sessions/{id}/turns` 에 form·octet-stream 본문이 오면
+    // 500 INTERNAL + ERROR 로그였다 — 그날 500 10건이 전부 이것이었다.
+
+    @Test
+    fun `JSON 이 아닌 Content-Type 으로 보내면 415 와 Accept 다`() {
+        for (type in listOf(MediaType.APPLICATION_FORM_URLENCODED, MediaType.APPLICATION_OCTET_STREAM)) withClue(type) {
+            val res = RestClient.builder().baseUrl("http://localhost:$port").build()
+                .post().uri("/api/v1/trips").header("Authorization", "Bearer ${newToken()}")
+                .contentType(type).body("title=a")
+                .retrieve().onStatus({ it.is4xxClientError || it.is5xxServerError }, { _, _ -> })
+                .toEntity(String::class.java)
+            val body = parse(res.body)
+
+            res.statusCode.value() shouldBe 415
+            (MediaType.APPLICATION_JSON in res.headers.accept) shouldBe true
+            body["error"]["code"].asText() shouldBe "VALIDATION_ERROR"
+            body["error"]["traceId"].asText().shouldNotBeBlank()
+        }
+    }
+
+    /**
+     * 형식부터 틀린 값(`/` 없음)도 같은 갈래다 — 스프링이 파싱 실패를 같은 예외로 바꿔 던진다.
+     * `RestClient` 는 보내기 전에 Content-Type 을 파싱해 스스로 터지므로 JDK 클라이언트로 그대로 싣는다.
+     */
+    @Test
+    fun `깨진 Content-Type 도 415 와 Accept 다`() {
+        val req = java.net.http.HttpRequest.newBuilder(URI.create("http://localhost:$port/api/v1/trips"))
+            .header("Authorization", "Bearer ${newToken()}").header("Content-Type", "foo")
+            .POST(java.net.http.HttpRequest.BodyPublishers.ofString("{}")).build()
+        val res = java.net.http.HttpClient.newHttpClient().send(req, java.net.http.HttpResponse.BodyHandlers.ofString())
+
+        res.statusCode() shouldBe 415
+        res.headers().firstValue("Accept").orElse("") shouldContain "application/json"
+        parse(res.body())["error"]["code"].asText() shouldBe "VALIDATION_ERROR"
     }
 
     // ── TRIP-1473 · NUL(U+0000) — 요청을 읽는 자리에서 400 ──────────────────────────────────────

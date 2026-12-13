@@ -15,10 +15,13 @@ import io.kotest.matchers.string.shouldContain
 import io.kotest.matchers.string.shouldNotContain
 import org.junit.jupiter.api.AfterEach
 import java.util.UUID
+import org.springframework.http.HttpMethod
 import org.springframework.http.HttpStatus
+import org.springframework.http.MediaType
 import org.junit.jupiter.api.Test
 import org.slf4j.LoggerFactory
 import org.slf4j.MDC
+import org.springframework.web.HttpMediaTypeNotSupportedException
 import org.springframework.web.HttpRequestMethodNotSupportedException
 import org.springframework.web.context.request.async.AsyncRequestNotUsableException
 import ch.qos.logback.classic.Level
@@ -221,6 +224,17 @@ class GlobalExceptionHandlerTest {
 
         res.statusCode.value() shouldBe 405
         res.headers.getFirst("Allow") shouldBe "POST"
+        logs.filter { it.level == Level.ERROR }.shouldBeEmpty()
+    }
+
+    @Test
+    fun `JSON 이 아닌 Content-Type 은 415 + Accept 고 ERROR 로그를 남기지 않는다`() {
+        val ex = HttpMediaTypeNotSupportedException(MediaType.APPLICATION_FORM_URLENCODED, listOf(MediaType.APPLICATION_JSON), HttpMethod.POST)
+        val (res, logs) = captured { handler.handleMediaTypeNotSupported(ex) }
+
+        res.statusCode.value() shouldBe 415
+        res.headers.getFirst("Accept") shouldBe "application/json"
+        res.body!!.error.code shouldBe "VALIDATION_ERROR"
         logs.filter { it.level == Level.ERROR }.shouldBeEmpty()
     }
 
