@@ -39,6 +39,7 @@ private class FakeRepo : TripRepository {
     override fun findByAccount(accountId: UUID) = store.values.filter { it.accountId == accountId }
     override fun countCreatedSince(accountId: UUID, since: Instant) =
         store.values.count { it.accountId == accountId && it.createdAt >= since }.toLong()
+    override fun lockAccount(accountId: UUID) = Unit
 }
 
 /** 발행만 삼키는 싱크 — 발행 여부는 삭제 스펙이 따로 본다(TRIP-1061). */
@@ -110,6 +111,14 @@ class TripServiceTest : StringSpec({
         ex.errorCode shouldBe ErrorCode.TRIP_CREATE_DAILY_LIMIT
         ex.retryAfterSeconds shouldBe 23 * 3600L + 30 * 60   // 00:30 → 다음 자정
         ex.message!! shouldContain "2개"
+    }
+
+    "Retry-After 는 올림이다 — 남은 시간이 초 단위로 안 떨어지면 다음 초로" {
+        val svc = limited(FakeRepo(), Clock.fixed(Instant.parse("2026-12-14T15:30:00.500Z"), ZoneOffset.UTC))
+        repeat(2) { svc.create(acc, cmd()) }
+
+        // 남은 시간 23:29:59.5 → 내림이면 84599 라 자정 0.5초 전에 풀렸다고 알린다.
+        shouldThrow<RateLimited> { svc.create(acc, cmd()) }.retryAfterSeconds shouldBe 84600L
     }
 
     "지운 여행도 센다 — 만들고 지우기를 되풀이해 상한을 비켜 가지 못한다" {
