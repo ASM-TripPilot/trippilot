@@ -1,4 +1,5 @@
 import { AppState } from 'react-native';
+import * as Linking from 'expo-linking';
 import { delay, http, HttpResponse } from 'msw';
 import type { QueryClient } from '@tanstack/react-query';
 import {
@@ -15,6 +16,7 @@ import { server } from '@/mocks/server';
 import { resetPressGuard } from '@/shared/lib/pressGuard';
 import { resetToast, WithToastHost } from '@/test-support/toastHarness';
 import type {
+  CuratedStay,
   Itinerary,
   ItineraryDaysItem,
   ItineraryDaysItemSlotsItem,
@@ -115,6 +117,12 @@ jest.mock('expo-router', () => ({
     dismissTo: mockDismissTo,
     canGoBack: mockCanGoBack,
   }),
+}));
+
+// 인기 숙소 카드·전체 보기는 제휴 시트를 거쳐 브라우저로 연다(실제 열기는 목, h15 통합 선례).
+jest.mock('expo-linking', () => ({
+  openURL: jest.fn().mockResolvedValue(true),
+  canOpenURL: jest.fn().mockResolvedValue(true),
 }));
 
 // TRIP-1296 — 이 파일의 모든 테스트에서 React key 경고(겹침·누락) 0. 누락 경고는 React 가 파일당 한 번만 내서
@@ -2350,6 +2358,174 @@ describe('완성 셸(h14) 얼굴', () => {
       expect(screen.getByTestId('sheet-header-meta')).toHaveTextContent(
         '4곳 · 4.1km'
       );
+    });
+  });
+
+  // 숙소 노출(#2137 후속) — 시트 맨 아래 첫 목적지 인기 숙소 줄. 거점 유무와 관계없이 보이고, 아웃바운드는 여행 맥락 + src=itinerary.
+  // 인기 숙소엔 좌표가 없어 제목은 "동선 근처"가 아니라 지역 인기 숙소다. 일정이 없는 얼굴은 묻지도 않는다.
+  describe('인기 숙소 줄 — 거점 유무와 관계없이 (src=itinerary)', () => {
+    const CURATED: CuratedStay = {
+      rank: 1,
+      stayId: 'TRIPCOM:123',
+      name: '해운대 오션 호텔',
+      address: null,
+      imageUrl: 'https://ak-d.tripcdn.com/images/a.jpg',
+    };
+    // busanTrip — 2026-06-10 ~ 06-13 · 2명 · 목적지 '부산'(지역 코드 없음 → 이름을 city 로).
+    const TRIP_QS = 'checkin=2026-06-10&checkout=2026-06-13&adults=2';
+    const mockOpenURL = Linking.openURL as jest.Mock;
+    let curatedQueries: string[] = [];
+
+    function serveCurated(items: CuratedStay[]): void {
+      server.use(
+        http.get(`${BASE}/stays/curated`, ({ request }) => {
+          curatedQueries.push(new URL(request.url).search);
+          return HttpResponse.json({ city: '부산', items });
+        }),
+        http.get(`${BASE}/me/settings`, () =>
+          HttpResponse.json({ affiliateNoticeDismissed: false })
+        )
+      );
+    }
+
+    beforeEach(() => {
+      curatedQueries = [];
+      mockOpenURL.mockClear();
+    });
+
+    it('거점(고정 숙소)이 있어도 「부산 인기 숙소」 줄이 뜨고, 카드 → 고지 시트 → [이동]이 여행 맥락 + src=itinerary 로 연다', async () => {
+      useItinerary(() => HttpResponse.json(plannedDefault()));
+      serveCurated([CURATED]);
+      renderPage();
+
+      const title = await screen.findByTestId('itinerary-plan-curated-title');
+      expect(title).toHaveTextContent('부산 인기 숙소');
+      expect(curatedQueries).toEqual([`?city=${encodeURIComponent('부산')}`]);
+      // 짝 — 거점이 있는 얼굴이다(안내 카드 없음). 이게 있어야 "있어도 보인다"가 없는 얼굴에서 공짜로 통과한 게 아니다.
+      expect(screen.queryByTestId('itinerary-plan-no-base')).toBeNull();
+      // 하트 없음(사용자 결정) — 카드는 있고 하트만 없다.
+      expect(screen.getByTestId('curated-stay-card-123')).toBeOnTheScreen();
+      expect(screen.queryByTestId('curated-stay-heart-123')).toBeNull();
+
+      fireEvent.press(screen.getByTestId('curated-stay-card-123'));
+      await screen.findByTestId('stay-ota-sheet');
+      expect(mockOpenURL).not.toHaveBeenCalled();
+      fireEvent.press(screen.getByTestId('stay-ota-confirm'));
+
+      await waitFor(() =>
+        expect(mockOpenURL).toHaveBeenCalledWith(
+          `${BASE}/stays/TRIPCOM%3A123/outbound?${TRIP_QS}&src=itinerary`
+        )
+      );
+    });
+
+    it('거점이 없어도 같은 줄이 뜬다 — 거점 없음 안내와 함께', async () => {
+      useItinerary(() => HttpResponse.json(plannedNoBase()));
+      serveCurated([CURATED]);
+      renderPage();
+
+      expect(
+        await screen.findByTestId('itinerary-plan-curated-title')
+      ).toHaveTextContent('부산 인기 숙소');
+      expect(
+        await screen.findByTestId('itinerary-plan-no-base')
+      ).toBeOnTheScreen();
+      expect(screen.getByTestId('curated-stay-card-123')).toBeOnTheScreen();
+    });
+
+    it('확정 일정(h16)에도 같은 줄이 뜬다 — 확정 여행도 숙소가 필요하다', async () => {
+      useItinerary(() =>
+        HttpResponse.json(
+          itineraryOf('CONFIRMED', [
+            ...busanFourPois([null, '2.1km', '0.8km', '0.6km']),
+            busanHotel('0.6km'),
+          ])
+        )
+      );
+      serveCurated([CURATED]);
+      renderPage();
+
+      expect(
+        await screen.findByTestId('itinerary-plan-curated-title')
+      ).toHaveTextContent('부산 인기 숙소');
+      // 짝 — 정말 확정 얼굴이다(헤더 "확정됨 · " 접두, TRIP-801 AC-3).
+      expect(screen.getByTestId('sheet-header-meta')).toHaveTextContent(
+        /^확정됨 · /
+      );
+
+      fireEvent.press(screen.getByTestId('curated-stay-card-123'));
+      await screen.findByTestId('stay-ota-sheet');
+      fireEvent.press(screen.getByTestId('stay-ota-confirm'));
+      await waitFor(() =>
+        expect(mockOpenURL).toHaveBeenCalledWith(
+          `${BASE}/stays/TRIPCOM%3A123/outbound?${TRIP_QS}&src=itinerary`
+        )
+      );
+    });
+
+    it('목적지가 여럿이면 seq 가 가장 작은 곳 — 지역 코드가 있으면 코드로 묻고(코드 → 도시 이름), 전체 보기도 이름 + 코드로 연다', async () => {
+      // 배열 순서와 seq 를 뒤집어 둔다 — 첫 원소(경주)를 고르면 red.
+      serveItinerary(server, {
+        trip: () =>
+          busanTrip({
+            destinations: [
+              { seq: 2, region: '경주시', regionCode: '47130', nights: 1 },
+              { seq: 1, region: '부산광역시', regionCode: '26', nights: 2 },
+            ],
+          }),
+        itinerary: () => HttpResponse.json(plannedDefault()),
+      });
+      serveCurated([CURATED]);
+      renderPage();
+
+      expect(
+        await screen.findByTestId('itinerary-plan-curated-title')
+      ).toHaveTextContent('부산광역시 인기 숙소');
+      // 코드 경로 — 이름 '부산광역시'(카탈로그 이름은 빈 목록)가 아니라 코드 26 이 고른 도시 이름으로 묻는다(TRIP-1603).
+      // 첫 원소를 고르면 '경주', 코드를 버리면 '부산광역시' — 둘 다 red.
+      expect(curatedQueries).toEqual([`?city=${encodeURIComponent('부산')}`]);
+
+      fireEvent.press(screen.getByTestId('curated-stay-browse-all'));
+      await screen.findByTestId('stay-ota-sheet');
+      fireEvent.press(screen.getByTestId('stay-ota-confirm'));
+      await waitFor(() =>
+        expect(mockOpenURL).toHaveBeenCalledWith(
+          `${BASE}/stays/browse/outbound?region=${encodeURIComponent('부산광역시')}&regionCode=26&${TRIP_QS}&src=itinerary`
+        )
+      );
+    });
+
+    it('인기 숙소가 비면 제목·줄 없이 전체 보기만 남고, 지역 이름 + 여행 맥락 + src=itinerary 로 연다', async () => {
+      useItinerary(() => HttpResponse.json(plannedDefault()));
+      serveCurated([]);
+      renderPage();
+
+      await waitFor(() => expect(curatedQueries).toHaveLength(1));
+      const browse = await screen.findByTestId('curated-stay-browse-all');
+      await act(async () => {});
+      expect(screen.queryByTestId('itinerary-plan-curated-title')).toBeNull();
+      expect(screen.queryByTestId('itinerary-plan-curated-row')).toBeNull();
+
+      fireEvent.press(browse);
+      await screen.findByTestId('stay-ota-sheet');
+      fireEvent.press(screen.getByTestId('stay-ota-confirm'));
+
+      await waitFor(() =>
+        expect(mockOpenURL).toHaveBeenCalledWith(
+          `${BASE}/stays/browse/outbound?region=${encodeURIComponent('부산')}&${TRIP_QS}&src=itinerary`
+        )
+      );
+    });
+
+    it('일정이 없는 얼굴(404)은 인기 숙소를 묻지 않고 줄·전체 보기도 없다', async () => {
+      useItinerary(() => new HttpResponse(null, { status: 404 }));
+      serveCurated([CURATED]);
+      renderPage();
+
+      await screen.findByTestId('itinerary-view-notfound');
+      await act(async () => {});
+      expect(curatedQueries).toEqual([]);
+      expect(screen.queryByTestId('curated-stay-browse-all')).toBeNull();
     });
   });
 });
