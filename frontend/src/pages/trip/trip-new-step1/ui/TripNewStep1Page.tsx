@@ -24,6 +24,7 @@ import type {
 } from '@/shared/api/index.schemas';
 import { isAlreadyRegistered } from '@/shared/api';
 import { isNotFound } from '@/shared/api';
+import { isTripCreateDailyLimit } from '@/shared/api';
 import { getAccessToken } from '@/shared/api';
 import {
   guardPress,
@@ -153,8 +154,8 @@ function serverRejection(error: unknown): string | undefined {
       undefined
     );
   }
-  if (body?.error?.code === 'TRIP_CREATE_DAILY_LIMIT') {
-    return body.error.message || undefined;
+  if (isTripCreateDailyLimit(error)) {
+    return body?.error?.message || undefined;
   }
   return undefined;
 }

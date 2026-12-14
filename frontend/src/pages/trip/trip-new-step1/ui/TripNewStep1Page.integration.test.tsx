@@ -370,6 +370,21 @@ describe('제출·예외 배선 (I-1~I-7)', () => {
         },
         '목적지는 10곳 이하입니다.',
       ],
+      [
+        '400 국외 목적지 — 같은 destinations 필드라 서버 사유 그대로(발명 코드 OVERSEAS_DESTINATION 다이얼로그 아님)',
+        400,
+        {
+          code: 'VALIDATION_ERROR',
+          message: '입력값이 유효하지 않습니다.',
+          fields: [
+            {
+              field: 'destinations',
+              reason: '지금은 국내 여행만 지원해요: 도쿄',
+            },
+          ],
+        },
+        '지금은 국내 여행만 지원해요: 도쿄',
+      ],
     ])('%s', async (_label, status, error, shown) => {
       server.use(
         http.post(`${BASE}/trips`, () =>
@@ -391,8 +406,48 @@ describe('제출·예외 배선 (I-1~I-7)', () => {
         screen.queryByTestId('trip-wizard-submit-banner-retry')
       ).toBeNull();
       expect(screen.queryByText('입력값이 유효하지 않습니다.')).toBeNull();
+      expect(screen.queryByTestId('trip-wizard-overseas-dialog')).toBeNull();
       expect(createHits()).toBe(1);
       expect(mockPush).not.toHaveBeenCalled();
+    });
+
+    it('도시를 지우면(드래프트가 바뀌면) 거절 배너가 걷힌다', async () => {
+      server.use(
+        http.post(`${BASE}/trips`, () =>
+          HttpResponse.json(
+            {
+              error: {
+                code: 'VALIDATION_ERROR',
+                message: '입력값이 유효하지 않습니다.',
+                fields: [
+                  {
+                    field: 'destinations',
+                    reason: '목적지는 10곳 이하입니다.',
+                  },
+                ],
+              },
+            },
+            { status: 400 }
+          )
+        )
+      );
+
+      seedValidDraft();
+      renderPage();
+      await waitForPrefill();
+      fireEvent.press(next());
+      await screen.findByTestId('trip-wizard-submit-rejected-banner');
+
+      fireEvent.press(screen.getByTestId('trip-wizard-summary-destination'));
+      fireEvent.press(
+        await screen.findByTestId('trip-wizard-destination-remove-1')
+      );
+
+      await waitFor(() =>
+        expect(
+          screen.queryByTestId('trip-wizard-submit-rejected-banner')
+        ).toBeNull()
+      );
     });
 
     it('다른 필드의 VALIDATION_ERROR 는 기존 배너([다시 시도] 있음)로 떨어진다', async () => {
