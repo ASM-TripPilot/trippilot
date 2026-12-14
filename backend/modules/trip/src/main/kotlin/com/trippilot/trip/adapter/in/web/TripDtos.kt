@@ -22,6 +22,12 @@ import java.util.UUID
 private const val TITLE_MAX = 120
 
 /**
+ * 한 여행의 목적지 수 상한(2026-12-14 사용자 결정). 0박 목적지는 Σ박수 검사에 걸리지 않아 개수가 무제한이었다 — 생성은
+ * 목적지마다 판정(카탈로그 밖이면 지오코딩 HTTP)을 돌므로 한 요청이 그만큼 오래 서 있었다. 본문 검증이라 그 판정 **전에** 막힌다.
+ */
+private const val DESTINATIONS_MAX = 10
+
+/**
  * @property regionCode 행정구역 표준코드(TRIP-859). **주면 이름 조회를 건너뛴다** — 동명이지역
  *   (고성군: 강원·경남 / 중구 5곳)에서 이름만으로는 어느 쪽인지 정할 수 없어 서버가 비워 두는데,
  *   코드가 오면 그 애매함이 애초에 생기지 않는다. 후보는 `GET /regions` 로 고른다.
@@ -55,7 +61,8 @@ data class CreateTripRequest(
     val companionType: CompanionType? = null,
     val budgetTotal: Long? = null,
     val preferenceSnapshot: Map<String, Any?> = emptyMap(),
-    @field:Valid val destinations: List<DestinationDto> = emptyList(),
+    @field:Valid @field:Size(max = DESTINATIONS_MAX, message = "목적지는 ${DESTINATIONS_MAX}곳 이하입니다.")
+    val destinations: List<DestinationDto> = emptyList(),
     /**
      * 일과 창 — 하루 몇 시부터 움직이는가. 전부 생략하면 종전대로 기본 창(09:00~21:00)이다.
      *
@@ -81,7 +88,8 @@ data class EditTripRequest(
     val party: Int = 1,
     val companionType: CompanionType? = null,
     val budgetTotal: Long? = null,
-    @field:Valid val destinations: List<DestinationDto> = emptyList(),
+    @field:Valid @field:Size(max = DESTINATIONS_MAX, message = "목적지는 ${DESTINATIONS_MAX}곳 이하입니다.")
+    val destinations: List<DestinationDto> = emptyList(),
     /**
      * 일과 창 — 하루 몇 시부터 움직이는가. 전부 생략하면 종전대로 기본 창(09:00~21:00)이다.
      *

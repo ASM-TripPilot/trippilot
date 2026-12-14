@@ -231,6 +231,43 @@ class InputErrorContractIT : AbstractPostgresIntegrationTest() {
         parse(res.body())["error"]["code"].asText() shouldBe "VALIDATION_ERROR"
     }
 
+    // ── 목적지 수 상한 10(2026-12-14) — 0박 목적지는 Σ박수에 안 걸려 개수가 무제한이었다 ──────────────────
+
+    /** [n] 곳짜리 여행 본문. 첫 목적지만 2박, 나머지는 0박이라 Σ박수(2) 검사는 늘 통과한다. */
+    private fun tripWithDestinations(n: Int, region: String = "제주") =
+        """{"startDate":"2027-01-10","endDate":"2027-01-12","party":2,"destinations":[""" +
+            (0 until n).joinToString(",") { """{"seq":$it,"region":"$region","nights":${if (it == 0) 2 else 0}}""" } + "]}"
+
+    @Test
+    fun `목적지 10곳은 만들어지고 11곳은 400 이다`() {
+        send(HttpMethod.POST, "/api/v1/trips", tripWithDestinations(10)).first shouldBe 201
+
+        val (status, body) = send(HttpMethod.POST, "/api/v1/trips", tripWithDestinations(11))
+        status shouldBe 400
+        body["error"]["code"].asText() shouldBe "VALIDATION_ERROR"
+        body["error"]["fields"][0]["field"].asText() shouldBe "destinations"
+    }
+
+    /** 국외 이름 11곳 — 판정이 먼저 돌면 "국내 여행만" 문구가 나온다. 개수 문구가 나오면 판정 **전에** 막힌 것이다. */
+    @Test
+    fun `목적지 수 상한은 목적지 판정보다 먼저 막는다`() {
+        val (status, body) = send(HttpMethod.POST, "/api/v1/trips", tripWithDestinations(11, region = "도쿄"))
+
+        status shouldBe 400
+        body["error"]["fields"].map { it["reason"].asText() } shouldBe listOf("목적지는 10곳 이하입니다.")
+    }
+
+    @Test
+    fun `수정도 목적지 11곳이면 400 이다`() {
+        val token = newToken()
+        val (created, trip) = send(HttpMethod.POST, "/api/v1/trips", tripWithDestinations(1), token)
+        created shouldBe 201
+
+        val (status, body) = send(HttpMethod.PATCH, "/api/v1/trips/${trip["tripId"].asText()}", tripWithDestinations(11), token)
+        status shouldBe 400
+        body["error"]["fields"][0]["field"].asText() shouldBe "destinations"
+    }
+
     // ── 응답 형식 불일치(Accept) ─────────────────────────────────────────────────────────────────
     //
     // 실측(수정 전, 2026-12-14): `Accept: text/html` 만 보내면 봉투를 JSON 으로 못 써 스프링 기본 처리로 넘어갔다 —

@@ -19,6 +19,7 @@ export interface EditTripRequest {
   party?: number;
   companionType?: CompanionType | null;
   budgetTotal?: number | null;
+  /** @maxItems 10 */
   destinations: TripDestination[];
   /** 하루 일과 시작 시각(전 일자 공통). 생략하면 서버 기본 09:00. "9시는 이르다"는 **취향** 축이다 — 날짜별로 받지 않는다(대부분 기본값을 쓴다). */
   dayStartAt?: string | null;
