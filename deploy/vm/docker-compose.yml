@@ -115,7 +115,7 @@ services:
     mem_limit: 128m
     logging: *logging
 
-  # TLS(Let's Encrypt 자동) + 호스트별 라우팅. 웹(SPA)과 썸네일은 디스크에서 바로 준다.
+  # TLS(Let's Encrypt 자동) + 호스트별 라우팅. 웹(SPA)·썸네일·회사 소개(site/)는 디스크에서 바로 준다.
   caddy:
     image: caddy:2.10-alpine
     restart: unless-stopped
@@ -133,6 +133,7 @@ services:
       - ./Caddyfile:/etc/caddy/Caddyfile:ro
       - ./web:/srv/web:ro
       - ./img:/srv/img:ro
+      - ./site:/srv/site:ro
       - caddy_data:/data
       - caddy_config:/config
     mem_limit: 128m

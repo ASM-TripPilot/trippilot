@@ -70,3 +70,24 @@
 	header Cache-Control "public, max-age=86400"
 	file_server
 }
+
+# 회사 소개(정적 한 장, deploy/vm/site). 이름은 .env 를 거치지 않는다 — 리허설 이름을 따로 둘 일이 없다.
+# 접근 로그는 두지 않는다 — 웹·썸네일 블록과 같다(클라이언트 IP 는 API 접근 로그 한 곳에만). 에러 줄은 맨 위 log default.
+# 스크립트·외부 로드가 없는 페이지라 CSP 를 그만큼 좁힌다(인라인 <style>·data: 파비콘만) — 페이지에 그런 것을 넣으면 여기도 연다.
+# HSTS 에 includeSubDomains 를 붙이지 않는다 — 하위 이름(api·app·img …)의 HTTPS 여부를 이 블록이 정하지 않는다.
+# 인증서는 이름마다 따로 받는다 — 이 두 이름의 발급이 실패해도 다른 블록의 인증서·서빙은 그대로다(뒤에서 다시 시도한다).
+trippilot.co.kr {
+	root * /srv/site
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		X-Content-Type-Options nosniff
+		Referrer-Policy strict-origin-when-cross-origin
+		Content-Security-Policy "default-src 'none'; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
+		Cache-Control no-cache
+	}
+	file_server
+}
+
+www.trippilot.co.kr {
+	redir https://trippilot.co.kr{uri} permanent
+}
