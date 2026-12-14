@@ -105,6 +105,7 @@ services:
     logging: *logging
 
   # 운영 gateway(nginx) 설정을 그대로 쓴다 — /api 만 열고 /internal·/actuator 를 닫고, X-Service-Token 을 지우고, 속도 제한을 건다.
+  # ports 를 열지 말 것 — 속도 제한이 caddy 가 넣는 X-Forwarded-For 를 믿는다(nginx.conf limit_req_zone). 열면 헤더 위조로 우회된다.
   gateway:
     image: nginxinc/nginx-unprivileged:1.30.6-alpine-slim
     restart: unless-stopped
