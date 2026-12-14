@@ -21,6 +21,7 @@ import org.springframework.http.MediaType
 import org.junit.jupiter.api.Test
 import org.slf4j.LoggerFactory
 import org.slf4j.MDC
+import org.springframework.web.HttpMediaTypeNotAcceptableException
 import org.springframework.web.HttpMediaTypeNotSupportedException
 import org.springframework.web.HttpRequestMethodNotSupportedException
 import org.springframework.web.context.request.async.AsyncRequestNotUsableException
@@ -234,6 +235,16 @@ class GlobalExceptionHandlerTest {
 
         res.statusCode.value() shouldBe 415
         res.headers.getFirst("Accept") shouldBe "application/json"
+        res.body!!.error.code shouldBe "VALIDATION_ERROR"
+        logs.filter { it.level == Level.ERROR }.shouldBeEmpty()
+    }
+
+    @Test
+    fun `JSON 을 받지 않는 Accept 는 406 JSON 봉투고 ERROR 로그를 남기지 않는다`() {
+        val (res, logs) = captured { handler.handleNotAcceptable(HttpMediaTypeNotAcceptableException(listOf(MediaType.APPLICATION_JSON))) }
+
+        res.statusCode.value() shouldBe 406
+        res.headers.contentType shouldBe MediaType.APPLICATION_JSON
         res.body!!.error.code shouldBe "VALIDATION_ERROR"
         logs.filter { it.level == Level.ERROR }.shouldBeEmpty()
     }

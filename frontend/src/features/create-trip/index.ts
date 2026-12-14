@@ -1,6 +1,7 @@
 export { mustVisitFailureNotice, seedMustVisits } from './model/mustVisitSeed';
 export type { MustVisitSeedItem } from './model/mustVisitSeed';
 export {
+  MAX_TRIP_DESTINATIONS,
   MAX_TRIP_NIGHTS,
   nightsSum,
   validateTripDraft,

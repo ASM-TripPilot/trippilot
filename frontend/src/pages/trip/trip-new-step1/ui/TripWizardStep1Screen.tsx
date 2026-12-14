@@ -79,6 +79,8 @@ export interface TripWizardStep1ScreenProps {
   /** 제출 실패 배너 본문(완성형). 제목·버튼 라벨은 Figma 고정 문구라 화면이 갖는다. */
   submitError?: string;
   onRetrySubmit?(): void;
+  /** 다시 눌러도 같은 답인 서버 거절(목적지 수 상한·하루 생성 상한)의 사유 문구 — 그대로 그리고 [다시 시도]가 없다. */
+  submitRejected?: string;
   /** 등록 실패 배너 본문(완성형) — 제출 실패 배너와 자리는 같지만 testID 가 다르다(01b D2 —
    * 합치면 [다시 시도]가 여행을 하나 더 만든다). */
   mustVisitError?: string;
@@ -349,6 +351,7 @@ export function TripWizardStep1Screen({
   isLoading,
   submitError,
   onRetrySubmit,
+  submitRejected,
   mustVisitError,
   onRetryMustVisits,
   overseasBlocked,
@@ -532,6 +535,22 @@ export function TripWizardStep1Screen({
                   다시 시도
                 </Text>
               </Pressable>
+            </View>
+          ) : null}
+          {/* 서버 거절 배너 — 재시도로 안 풀리니 버튼 없이 서버 사유만. */}
+          {submitRejected ? (
+            <View
+              testID="trip-wizard-submit-rejected-banner"
+              className="mb-sm flex-row items-center gap-md rounded-button border border-hairline bg-canvas px-lg py-md"
+            >
+              <AlertCircleGlyph
+                size={18}
+                color="primary"
+                strokeWidth={1.83333}
+              />
+              <Text className="flex-1 font-noto text-[11.5px] text-primary-text">
+                {submitRejected}
+              </Text>
             </View>
           ) : null}
           {/* 등록 실패 배너 — 제출 실패 배너와 **같은 자리·다른 testID**다(01b D2). */}
