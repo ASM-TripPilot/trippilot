@@ -377,6 +377,41 @@ describe('TRIP-1210·TRIP-1219 a · 박수 합이 30박이면 도시 추가와 [
   });
 });
 
+/** 목적지 수 상한(10곳, backend #2146) — 서버가 11곳부터 400 이라 10곳이면 [도시 추가]만 막고 이유를 한 줄로 알린다. */
+describe('목적지 10곳이면 도시 추가가 막히고 이유가 한 줄 보인다', () => {
+  const cities = (n: number): TripDestination[] =>
+    Array.from({ length: n }, (_, i) => ({
+      seq: i + 1,
+      region: `도시${i + 1}`,
+      nights: 1,
+    }));
+
+  it('10곳이면 "도시 추가"가 진짜 disabled 이고 [+]는 살아 있다', () => {
+    const spies = renderSheet(cities(10));
+    const add = screen.getByTestId('trip-wizard-destination-add');
+
+    expect(add).toBeDisabled();
+    fireEvent.press(add);
+    expect(spies.onAddCity).not.toHaveBeenCalled();
+    expect(
+      screen.getByTestId('trip-wizard-destination-max-count-note')
+    ).toHaveTextContent('도시는 최대 10곳까지 담을 수 있어요');
+    // 박수 상한과 별개다 — 10박이라 [+]는 그대로 늘린다.
+    fireEvent.press(screen.getByTestId('trip-wizard-destination-nights-inc-1'));
+    expect(spies.onChangeNights).toHaveBeenCalledWith(1, 2);
+  });
+
+  it('9곳이면 "도시 추가"가 살아 있고 안내가 없다 (경계 바로 아래)', () => {
+    const spies = renderSheet(cities(9));
+
+    expect(
+      screen.queryByTestId('trip-wizard-destination-max-count-note')
+    ).toBeNull();
+    fireEvent.press(screen.getByTestId('trip-wizard-destination-add'));
+    expect(spies.onAddCity).toHaveBeenCalledTimes(1);
+  });
+});
+
 // TRIP-1423 (Q-055) — 도시가 0곳이면 [적용]을 눌러 빈 여행지로 닫을 수 없다. 닫기(딤 탭·아래로 끌기)는 그대로 열려 있다.
 describe('TRIP-1423 · 0곳이면 [적용] 진짜 disabled — 닫기는 그대로', () => {
   it('0곳 — [적용] disabled 매처 + press 해도 onApply 0회, 시트 닫힘 신호는 onClose 로 간다', () => {

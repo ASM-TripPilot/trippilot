@@ -94,8 +94,9 @@ import { PrefOverrideSheet } from './PrefOverrideSheet';
  *  2. **`[다음]` 게이트** — `validateTripDraft`(TRIP-204 동결)를 여기서만 부른다. 편집 시트가
  *     스텁이라 사용자는 UI 로 드래프트를 바꿀 수 없다 → `canProceed` 는 **스토어 선상태에서만**
  *     참이 될 수 있다(맹점① — "다음 비활성"은 이 슬라이스의 구조적 귀결이지 결함이 아니다).
- *  3. **제출·오류 매핑** — 서버 400 은 `overseas`/`banner` 둘로만 갈리고 나머지 전부(미상 코드·
- *     응답 없음)는 배너로 떨어진다(INV-4 페일세이프). 화면은 완성된 문자열만 받는다.
+ *  3. **제출·오류 매핑** — 다시 눌러도 같은 답인 서버 거절(목적지 필드 400·하루 생성 상한 429)은 서버 사유를
+ *     [다시 시도] 없이 보인다(`serverRejection`). 그 밖의 400 은 `overseas`/`banner` 둘로 갈리고 나머지 전부(미상
+ *     코드·응답 없음)는 배너로 떨어진다(INV-4 페일세이프). 화면은 완성된 문자열만 받는다.
  *  4. **꼭 갈 곳** — 자동 시드는 폐지됐다(사용자 결정, 새 여행은 항상 0곳으로 시작). 스트립은
  *     스토어 `mustVisits`(현재 채우는 경로 없음)를 그대로 그리고, 제출 성공 **뒤** 남은 시드를
  *     `POST /trips/{tripId}/must-visits` 로 등록한다(계약에 생성 요청 필드가 없어 2단이 강제된다).
@@ -128,6 +129,35 @@ const SUBMIT_ERROR_MESSAGE = '네트워크를 확인하고 다시 시도해주�
 /** touched 게이트를 타지 않는 서버 400 → 화면 표면 갈래(01b D4). `overseas` 만 아는 코드로
  * 걸러내고, 원인을 확신할 수 없는 나머지 전부는 배너로 떨어뜨린다. */
 type ServerSubmitFailure = 'overseas' | 'banner';
+
+/**
+ * 다시 눌러도 같은 답인 서버 거절이면 그 사유 문구, 아니면 `undefined`(→ 기존 갈래). 문구가 비면 기존 갈래로
+ * 떨어진다(INV-4 — 빈 배너를 띄우지 않는다).
+ * - 목적지 수 상한(backend #2146) — 상위 `message` 는 "입력값이 유효하지 않습니다." 라 `destinations` 필드 사유를 쓴다.
+ * - 하루 생성 상한 429 `TRIP_CREATE_DAILY_LIMIT`(backend #2145) — `message` 가 사용자 문구다.
+ */
+function serverRejection(error: unknown): string | undefined {
+  if (!isAxiosError(error)) return undefined;
+  const body = error.response?.data as
+    | {
+        error?: {
+          code?: string;
+          message?: string;
+          fields?: { field?: string; reason?: string }[];
+        };
+      }
+    | undefined;
+  if (body?.error?.code === 'VALIDATION_ERROR') {
+    return (
+      body.error.fields?.find((one) => one.field === 'destinations')?.reason ||
+      undefined
+    );
+  }
+  if (body?.error?.code === 'TRIP_CREATE_DAILY_LIMIT') {
+    return body.error.message || undefined;
+  }
+  return undefined;
+}
 
 function classifyServerFailure(error: unknown): ServerSubmitFailure {
   if (!isAxiosError(error) || !error.response) {
@@ -318,6 +348,7 @@ export function TripNewStep1Page({
   );
 
   const [submitError, setSubmitError] = useState<string>();
+  const [submitRejected, setSubmitRejected] = useState<string>();
   const [overseasBlocked, setOverseasBlocked] = useState(false);
   const [mustVisitError, setMustVisitError] = useState<string>();
   const [pendingMustVisits, setPendingMustVisits] = useState<string[]>([]);
@@ -426,6 +457,7 @@ export function TripNewStep1Page({
   // 편집은 S2~S6 스텁이라 지금은 스토어 seed 로만 바뀌지만, 배너 배선 계약은 유지한다.
   useEffect(() => {
     setSubmitError(undefined);
+    setSubmitRejected(undefined);
   }, [destinations, startDate, endDate, party, companionType]);
 
   /**
@@ -554,12 +586,16 @@ export function TripNewStep1Page({
    * PATCH 가 성공한 **뒤에만** 한다. */
   async function editTrip(tripId: string): Promise<void> {
     setSubmitError(undefined);
+    setSubmitRejected(undefined);
     const fields = tripFields();
     try {
       // 생성과 같은 규칙으로 조립한다 — 입력에 취향 스냅숏이 없으니 결과에도 없다.
       await patchTripsTripId(tripId, buildCreateTripRequest(fields));
-    } catch {
-      setSubmitError(SUBMIT_ERROR_MESSAGE);
+    } catch (error) {
+      // 수정도 목적지 수 상한이 걸린다(#2146 EditTripRequest).
+      const rejected = serverRejection(error);
+      if (rejected !== undefined) setSubmitRejected(rejected);
+      else setSubmitError(SUBMIT_ERROR_MESSAGE);
       return;
     }
     serverNightsRef.current = nightsSum(fields.destinations);
@@ -612,6 +648,7 @@ export function TripNewStep1Page({
     }
 
     setSubmitError(undefined);
+    setSubmitRejected(undefined);
     setOverseasBlocked(false);
 
     // `CreateTripRequest`(변수)로 타이핑해야 `preferenceSnapshot` 을 실을 수 있다 —
@@ -641,6 +678,11 @@ export function TripNewStep1Page({
         data: buildCreateTripRequest(input),
       });
     } catch (error) {
+      const rejected = serverRejection(error);
+      if (rejected !== undefined) {
+        setSubmitRejected(rejected);
+        return;
+      }
       const failure = classifyServerFailure(error);
       if (failure === 'overseas') {
         setOverseasBlocked(true);
@@ -806,6 +848,7 @@ export function TripNewStep1Page({
         isLoading={isLoading}
         submitError={submitError}
         onRetrySubmit={submit}
+        submitRejected={submitRejected}
         mustVisitError={mustVisitError}
         onRetryMustVisits={retryMustVisits}
         overseasBlocked={overseasBlocked}

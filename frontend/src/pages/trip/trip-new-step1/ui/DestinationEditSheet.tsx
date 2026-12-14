@@ -29,6 +29,7 @@ import { SheetShell } from '@/shared/ui/SheetShell';
 import { nightsOnlyLabel } from '@/entities/trip';
 import {
   destinationLabel,
+  MAX_TRIP_DESTINATIONS,
   MAX_TRIP_NIGHTS,
   minNightsFor,
   nightsSum,
@@ -139,6 +140,9 @@ export function DestinationEditSheet({
 }: DestinationEditSheetProps): ReactElement {
   // 박수 합이 상한이면 [+]도 [도시 추가]도 죽인다 — 새 도시는 최소 1박이라 담을 자리가 없다(TRIP-1210).
   const atMaxNights = nightsSum(destinations) >= MAX_TRIP_NIGHTS;
+  // 목적지 수가 상한이면 [도시 추가]만 죽인다 — 박수는 그대로 늘릴 수 있다(서버가 11곳부터 400).
+  const atMaxDestinations = destinations.length >= MAX_TRIP_DESTINATIONS;
+  const addDisabled = atMaxNights || atMaxDestinations;
   return (
     <SheetShell
       testID="trip-wizard-destination-sheet"
@@ -174,10 +178,10 @@ export function DestinationEditSheet({
         <Pressable
           testID="trip-wizard-destination-add"
           accessibilityRole="button"
-          disabled={atMaxNights}
+          disabled={addDisabled}
           onPress={onAddCity}
           className={`flex-row items-center justify-center gap-[6px] rounded-button border-[1.2px] border-dashed border-primary py-md ${
-            atMaxNights ? 'opacity-40' : ''
+            addDisabled ? 'opacity-40' : ''
           }`}
         >
           <TripPlusGlyph size={16} />
@@ -192,6 +196,15 @@ export function DestinationEditSheet({
             className="font-noto text-label text-muted"
           >
             {`최대 ${MAX_TRIP_NIGHTS}박까지 정할 수 있어요`}
+          </Text>
+        ) : null}
+
+        {atMaxDestinations ? (
+          <Text
+            testID="trip-wizard-destination-max-count-note"
+            className="font-noto text-label text-muted"
+          >
+            {`도시는 최대 ${MAX_TRIP_DESTINATIONS}곳까지 담을 수 있어요`}
           </Text>
         ) : null}
 
