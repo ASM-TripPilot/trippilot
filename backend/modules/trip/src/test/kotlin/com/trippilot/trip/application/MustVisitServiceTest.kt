@@ -33,6 +33,9 @@ private class FakeTrips : TripRepository {
     override fun save(trip: Trip) = trip.also { store[it.tripId] = it }
     override fun findById(tripId: UUID) = store[tripId]
     override fun findByAccount(accountId: UUID) = store.values.filter { it.accountId == accountId }
+    override fun countCreatedSince(accountId: UUID, since: Instant) =
+        store.values.count { it.accountId == accountId && it.createdAt >= since }.toLong()
+    override fun <T> withAccountLock(accountId: UUID, block: () -> T): T = block()
 }
 
 /** activePoiId만 동결 가능(그 외 null=비-ACTIVE/없음). */
