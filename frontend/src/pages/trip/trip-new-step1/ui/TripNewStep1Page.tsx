@@ -23,8 +23,7 @@ import type {
   MustVisit,
 } from '@/shared/api/index.schemas';
 import { isAlreadyRegistered } from '@/shared/api';
-import { isNotFound } from '@/shared/api';
-import { isTripCreateDailyLimit } from '@/shared/api';
+import { isNotFound, isTripCreateDailyLimit } from '@/shared/api';
 import { getAccessToken } from '@/shared/api';
 import {
   guardPress,
