@@ -85,7 +85,10 @@ trippilot.co.kr {
 		Content-Security-Policy "default-src 'none'; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
 		Cache-Control no-cache
 	}
-	file_server
+	# 숨김 파일(.git·.env 등)은 어느 깊이든 404. file_server 는 심볼릭 링크를 루트 밖까지 따라간다 — 링크는 반영 스크립트가 막는다.
+	file_server {
+		hide .*
+	}
 }
 
 www.trippilot.co.kr {
