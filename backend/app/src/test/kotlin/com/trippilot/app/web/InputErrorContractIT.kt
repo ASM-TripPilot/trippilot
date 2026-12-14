@@ -231,6 +231,41 @@ class InputErrorContractIT : AbstractPostgresIntegrationTest() {
         parse(res.body())["error"]["code"].asText() shouldBe "VALIDATION_ERROR"
     }
 
+    // ── 응답 형식 불일치(Accept) ─────────────────────────────────────────────────────────────────
+    //
+    // 실측(수정 전, 2026-12-14): `Accept: text/html` 만 보내면 봉투를 JSON 으로 못 써 스프링 기본 처리로 넘어갔다 —
+    // 정상 조회는 406 + HTML 화이트라벨 + '미처리 예외' ERROR, 없는 여행 조회(404)는 **500**, 400·미매핑 404 는 상태만 맞고 HTML.
+
+    private fun getAcceptingHtml(path: String): java.net.http.HttpResponse<String> {
+        val req = java.net.http.HttpRequest.newBuilder(URI.create("http://localhost:$port$path"))
+            .header("Authorization", "Bearer ${newToken()}").header("Accept", "text/html").GET().build()
+        return java.net.http.HttpClient.newHttpClient().send(req, java.net.http.HttpResponse.BodyHandlers.ofString())
+    }
+
+    @Test
+    fun `JSON 을 받지 않는 Accept 면 406 봉투다`() {
+        val res = getAcceptingHtml("/api/v1/trips")
+
+        res.statusCode() shouldBe 406
+        res.headers().firstValue("Content-Type").orElse("") shouldContain "application/json"
+        parse(res.body())["error"]["code"].asText() shouldBe "VALIDATION_ERROR"
+        parse(res.body())["error"]["traceId"].asText().shouldNotBeBlank()
+    }
+
+    @Test
+    fun `Accept 가 HTML 이어도 오류는 제 상태와 JSON 봉투다`() {
+        for ((path, status, code) in listOf(
+            Triple("/api/v1/trips/${UUID.randomUUID()}", 404, "RESOURCE_NOT_FOUND"),
+            Triple("/api/v1/trips/not-a-uuid", 400, "VALIDATION_ERROR"),
+        )) withClue(path) {
+            val res = getAcceptingHtml(path)
+
+            res.statusCode() shouldBe status
+            res.headers().firstValue("Content-Type").orElse("") shouldContain "application/json"
+            parse(res.body())["error"]["code"].asText() shouldBe code
+        }
+    }
+
     // ── TRIP-1473 · NUL(U+0000) — 요청을 읽는 자리에서 400 ──────────────────────────────────────
     //
     // 실측(수정 전): 값·키·질의의 NUL 이 전부 500 INTERNAL 이었다 — PostgreSQL 이 text 에 NUL 을 못 넣고 jsonb 도

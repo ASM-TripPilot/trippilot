@@ -19,9 +19,11 @@ import org.slf4j.LoggerFactory
 import org.slf4j.MDC
 import org.springframework.http.HttpHeaders
 import org.springframework.http.HttpStatus
+import org.springframework.http.MediaType
 import org.springframework.http.ResponseEntity
 import org.springframework.http.converter.HttpMessageNotReadableException
 import org.springframework.security.web.firewall.RequestRejectedException
+import org.springframework.web.HttpMediaTypeNotAcceptableException
 import org.springframework.web.HttpMediaTypeNotSupportedException
 import org.springframework.web.HttpRequestMethodNotSupportedException
 import org.springframework.web.bind.MethodArgumentNotValidException
@@ -74,7 +76,7 @@ class GlobalExceptionHandler {
             ),
         )
 
-        val builder = ResponseEntity.status(status)
+        val builder = envelope(status)
         if (ex is RateLimited) builder.header(HttpHeaders.RETRY_AFTER, ex.retryAfterSeconds.toString())
         return builder.body(body)
     }
@@ -89,7 +91,7 @@ class GlobalExceptionHandler {
         val body = ErrorResponse(
             ErrorResponse.Body(ErrorCode.VALIDATION_ERROR.name, "입력값이 유효하지 않습니다.", traceId(), fields),
         )
-        return ResponseEntity.badRequest().body(body)
+        return envelope(HttpStatus.BAD_REQUEST).body(body)
     }
 
     /** 본문 파싱 실패(잘못된 JSON·enum·타입 등) → 400. 침묵 500 대신 클라이언트 오류로 표면화. */
@@ -99,7 +101,7 @@ class GlobalExceptionHandler {
         val body = ErrorResponse(
             ErrorResponse.Body(ErrorCode.VALIDATION_ERROR.name, "요청 본문을 해석할 수 없습니다.", traceId(), null),
         )
-        return ResponseEntity.badRequest().body(body)
+        return envelope(HttpStatus.BAD_REQUEST).body(body)
     }
 
     /**
@@ -124,7 +126,7 @@ class GlobalExceptionHandler {
                 listOf(ErrorResponse.Field(ex.name, "형식이 올바르지 않습니다")),
             ),
         )
-        return ResponseEntity.badRequest().body(body)
+        return envelope(HttpStatus.BAD_REQUEST).body(body)
     }
 
     /**
@@ -140,7 +142,7 @@ class GlobalExceptionHandler {
                 listOf(ErrorResponse.Field(ex.parameterName, "필수 값입니다")),
             ),
         )
-        return ResponseEntity.badRequest().body(body)
+        return envelope(HttpStatus.BAD_REQUEST).body(body)
     }
 
     /**
@@ -161,7 +163,7 @@ class GlobalExceptionHandler {
         val body = ErrorResponse(
             ErrorResponse.Body(ErrorCode.RESOURCE_NOT_FOUND.name, "요청한 경로를 찾을 수 없습니다.", traceId(), null),
         )
-        return ResponseEntity.status(HttpStatus.NOT_FOUND).body(body)
+        return envelope(HttpStatus.NOT_FOUND).body(body)
     }
 
     /**
@@ -178,7 +180,7 @@ class GlobalExceptionHandler {
         val body = ErrorResponse(
             ErrorResponse.Body(ErrorCode.VALIDATION_ERROR.name, "허용되지 않는 요청 방식입니다.", traceId(), null),
         )
-        return ResponseEntity.status(HttpStatus.METHOD_NOT_ALLOWED).headers(ex.headers).body(body)
+        return envelope(HttpStatus.METHOD_NOT_ALLOWED).headers(ex.headers).body(body)
     }
 
     /**
@@ -193,7 +195,23 @@ class GlobalExceptionHandler {
         val body = ErrorResponse(
             ErrorResponse.Body(ErrorCode.VALIDATION_ERROR.name, "지원하지 않는 요청 형식입니다.", traceId(), null),
         )
-        return ResponseEntity.status(HttpStatus.UNSUPPORTED_MEDIA_TYPE).headers(ex.headers).body(body)
+        return envelope(HttpStatus.UNSUPPORTED_MEDIA_TYPE).headers(ex.headers).body(body)
+    }
+
+    /**
+     * 응답을 JSON 으로 못 받는 `Accept`(예: `text/html` 만) → **406**.
+     *
+     * 이 핸들러가 없으면 `Exception` 갈래로 떨어져 '미처리 예외' ERROR 가 남고, 봉투도 같은 이유로 못 써 스프링 기본 처리의
+     * HTML 화이트라벨 페이지가 나갔다(실측 2026-12-14). 코드는 [handleMethodNotAllowed] 와 같은 이유로 `VALIDATION_ERROR` 다.
+     * `Accept` 응답 헤더는 붙이지 않는다 — 그것은 415 에서 "이것을 보내라"는 뜻이고 406 에는 정의가 없다.
+     */
+    @ExceptionHandler(HttpMediaTypeNotAcceptableException::class)
+    fun handleNotAcceptable(ex: HttpMediaTypeNotAcceptableException): ResponseEntity<ErrorResponse> {
+        log.warn("받을 수 없는 응답 형식 요청 — 지원: {}", ex.supportedMediaTypes)
+        val body = ErrorResponse(
+            ErrorResponse.Body(ErrorCode.VALIDATION_ERROR.name, "지원하지 않는 응답 형식입니다.", traceId(), null),
+        )
+        return envelope(HttpStatus.NOT_ACCEPTABLE).body(body)
     }
 
     /**
@@ -210,7 +228,7 @@ class GlobalExceptionHandler {
     @ExceptionHandler(RequestRejectedException::class)
     fun handleRejected(ex: RequestRejectedException): ResponseEntity<ErrorResponse> {
         log.warn("방화벽이 요청을 거부했습니다(디스패치 중) — 사유 원문은 싣지 않습니다")
-        return ResponseEntity.badRequest().body(requestRejectedBody())
+        return envelope(HttpStatus.BAD_REQUEST).body(requestRejectedBody())
     }
 
     /**
@@ -231,7 +249,7 @@ class GlobalExceptionHandler {
         val body = ErrorResponse(
             ErrorResponse.Body(ErrorCode.INTERNAL.name, "내부 오류가 발생했습니다.", traceId(), null),
         )
-        return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(body)
+        return envelope(HttpStatus.INTERNAL_SERVER_ERROR).body(body)
     }
 
     /**
@@ -282,6 +300,14 @@ class GlobalExceptionHandler {
     }
 
     private fun traceId(): String? = MDC.get(CorrelationIdFilter.MDC_KEY)
+
+    /**
+     * 봉투는 요청의 `Accept` 와 무관하게 JSON 으로 쓴다 — Content-Type 을 미리 박으면 스프링이 협상을 건너뛴다.
+     * 협상에 맡기면 `Accept: text/html` 요청의 봉투는 쓰기에 실패하고, 스프링 기본 처리가 아는 예외만 제 상태(HTML 본문)로,
+     * 나머지(도메인 예외 전부)는 **500** 으로 나갔다(실측 2026-12-14: 없는 여행 조회 404 → 500).
+     */
+    private fun envelope(status: HttpStatus): ResponseEntity.BodyBuilder =
+        ResponseEntity.status(status).contentType(MediaType.APPLICATION_JSON)
 
     /**
      * 응답 쓰기 쪽 예외만 끊김으로 본다 — 스프링의 `AsyncRequestNotUsableException` 과 Tomcat 의 `ClientAbortException`
