@@ -78,6 +78,8 @@
 # 인증서는 이름마다 따로 받는다 — 이 두 이름의 발급이 실패해도 다른 블록의 인증서·서빙은 그대로다(뒤에서 다시 시도한다).
 trippilot.co.kr {
 	root * /srv/site
+	# 이미지를 data: 로 품은 한 장(약 120KB) — zstd 면 4분의 1, gzip 이면 8분의 1쯤 준다(웹 블록과 같은 줄).
+	encode zstd gzip
 	header {
 		Strict-Transport-Security "max-age=31536000"
 		X-Content-Type-Options nosniff
