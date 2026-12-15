@@ -277,6 +277,7 @@
 ## 인프라 · 운영 설정
 
 - **nginx `limit_req_zone` 의 키를 zone 이름 그대로 두고 바꾼 뒤 reload 하지 말 것 → zone 이름을 새로 짓고, reload 뒤 gateway 로그에 `[emerg]` 가 없는지 확인한다.** 공유 메모리 zone 은 reload 를 넘어 살아남는다. 같은 이름에 다른 키가 오면 nginx 는 `[emerg] limit_req "api" uses the "$http_x_forwarded_for" key while previously it used the "$binary_remote_addr" key` 를 남기고 새 설정 전체를 버린 채 옛 설정으로 계속 돈다. 그런데 `nginx -t` 는 통과하고, `nginx -s reload` 는 신호만 보내고 exit 0 으로 끝나서 반영 명령은 '성공'으로 보인다. 실측(2026-12-14, nginx-unprivileged 1.30.6, VM 과 같은 파일 하나짜리 bind mount 재현): reload 직후 로그에서 잡았다. 이름을 바꾸니(`api_xff`) 바로 먹었다. (#2147)
+- **`ssh … 'bash -s' < 스크립트` 로 넘기는 스크립트 안에서 stdin 을 읽는 명령(`docker compose exec`·`ssh`·`read`)을 그냥 부르지 말 것 → 몸통 전체를 `{ … }` 로 감싸거나 그 명령에 `</dev/null` 을 붙이고, 로컬 테스트도 같은 호출 모양(`bash -s <`)으로 돌린다.** bash 는 stdin 에서 스크립트를 한 줄씩 읽는데, 중간 명령이 같은 stdin 을 읽어 남은 줄을 삼키면 bash 가 EOF 를 만나 그 명령의 종료코드(0)로 말없이 끝난다 — 오류도 실패 문구도 없다. `{ }` 로 감싸면 bash 가 닫는 괄호까지 다 읽은 뒤 실행하니 삼킬 줄이 없다. 실측(2026-12-14, 운영 VM): #2147 반영 스크립트가 gateway reload 줄(`docker compose exec -T gateway …`)에서 끝나 nginx.conf 만 바뀌고 Caddyfile·확인 단계가 통째로 빠졌다. 로컬에서는 파일 인자(`bash 파일`)로 돌려 통과했고, `bash -s <` 로 바꾸니 같은 자리에서 끊기는 것이 재현됐다.
 
 ## Git · 프로세스
 
