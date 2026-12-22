@@ -113,6 +113,15 @@ class TripServiceTest : StringSpec({
         ex.message!! shouldContain "2개"
     }
 
+    "상한 0 은 부팅에서 거부한다 — 끄려던 설정이 전 사용자 생성 차단이 되지 않게. 1 이면 하나만 만든다" {
+        shouldThrow<IllegalArgumentException> {
+            TripService(FakeRepo(), FakeDomestic(), FakeRegions(), NoTripEvents, clock, FakePlan(), PeriodMustVisits(), dailyCreateLimit = 0)
+        }
+        val one = TripService(FakeRepo(), FakeDomestic(), FakeRegions(), NoTripEvents, kstJustAfterMidnight, FakePlan(), PeriodMustVisits(), dailyCreateLimit = 1)
+        one.create(acc, cmd())
+        shouldThrow<RateLimited> { one.create(acc, cmd()) }
+    }
+
     "Retry-After 는 올림이다 — 남은 시간이 초 단위로 안 떨어지면 다음 초로" {
         val svc = limited(FakeRepo(), Clock.fixed(Instant.parse("2026-12-14T15:30:00.500Z"), ZoneOffset.UTC))
         repeat(2) { svc.create(acc, cmd()) }
@@ -333,6 +342,9 @@ class TripServiceTest : StringSpec({
         val t = svc.create(acc, cmd(start = "2026-08-01", end = "2026-08-04"))
         val outside = visits.save(MustVisit.add(t.tripId, UUID.randomUUID(), UUID.randomUUID(), MustVisitType.FIXED, LocalDate.parse("2026-08-01"), LocalTime.of(10, 0), 60, clock.instant()))
         val inside = visits.save(MustVisit.add(t.tripId, UUID.randomUUID(), UUID.randomUUID(), MustVisitType.FIXED, LocalDate.parse("2026-08-03"), LocalTime.of(10, 0), null, clock.instant()))
+        // 경계 — 새 기간의 첫날은 안이고, 마지막 날 다음 날은 밖이다.
+        val atNewStart = visits.save(MustVisit.add(t.tripId, UUID.randomUUID(), UUID.randomUUID(), MustVisitType.FIXED, LocalDate.parse("2026-08-02"), LocalTime.of(10, 0), null, clock.instant()))
+        val afterNewEnd = visits.save(MustVisit.add(t.tripId, UUID.randomUUID(), UUID.randomUUID(), MustVisitType.FIXED, LocalDate.parse("2026-08-04"), LocalTime.of(10, 0), null, clock.instant()))
 
         svc.edit(acc, t.tripId, edit("2026-08-02", "2026-08-03", dests = listOf(TripDestination(0, "제주", 1))).copy(discardItinerary = true))
 
@@ -343,6 +355,8 @@ class TripServiceTest : StringSpec({
             it.dwellMin shouldBe 60
         }
         visits.store.getValue(inside.mustVisitId).fixedDate shouldBe LocalDate.parse("2026-08-03")
+        visits.store.getValue(atNewStart.mustVisitId).fixedDate shouldBe LocalDate.parse("2026-08-02")
+        visits.store.getValue(afterNewEnd.mustVisitId).fixedDate shouldBe null
     }
 
     "버리기 — 시작 뒤면 일정이 있든 없든 409" {
@@ -465,6 +479,14 @@ class TripServiceTest : StringSpec({
         val svc = TripService(FakeRepo(), FakeDomestic(), FakeRegions(), NoTripEvents, clock, FakePlan(), PeriodMustVisits())
 
         val t = svc.create(acc, cmd(dests = listOf(TripDestination(0, "제주", 3))))
+
+        t.destinations.single().regionCode shouldBe "50"
+    }
+
+    "공백뿐인 코드는 보내지 않은 것이다 — 400 이 아니라 이름으로 채운다" {
+        val svc = TripService(FakeRepo(), FakeDomestic(), FakeRegions(), NoTripEvents, clock, FakePlan(), PeriodMustVisits())
+
+        val t = svc.create(acc, cmd(dests = listOf(TripDestination(0, "제주", 3, regionCode = "  "))))
 
         t.destinations.single().regionCode shouldBe "50"
     }
