@@ -231,6 +231,51 @@ class InputErrorContractIT : AbstractPostgresIntegrationTest() {
         parse(res.body())["error"]["code"].asText() shouldBe "VALIDATION_ERROR"
     }
 
+    // ── 퍼징(2026-12-23)이 찾은 전역 500 세 종 — 공개 경로(`/terms`)에서도 인증 없이 나서 누구나 ERROR 로그를 만들 수 있었다 ──
+
+    /** 퍼센트 인코딩·헤더를 손대지 않고 싣는다(JDK 클라이언트). [token] 이 null 이면 인증 없이 보낸다. */
+    private fun jdk(method: String, rawPathAndQuery: String, token: String? = null, contentType: String? = null, body: String = ""): Pair<Int, JsonNode> {
+        val req = java.net.http.HttpRequest.newBuilder(URI.create("http://localhost:$port$rawPathAndQuery"))
+            .apply { token?.let { header("Authorization", "Bearer $it") } }
+            .apply { contentType?.let { header("Content-Type", it) } }
+            .method(method, java.net.http.HttpRequest.BodyPublishers.ofString(body)).build()
+        val res = java.net.http.HttpClient.newHttpClient().send(req, java.net.http.HttpResponse.BodyHandlers.ofString())
+        return res.statusCode() to parse(res.body())
+    }
+
+    /** 실측(수정 전): Tomcat 이 `InvalidParameterException` 을 NUL 검사 인터셉터의 `parameterMap` 읽기에서 던져 500 이었다. */
+    @Test
+    fun `이름이 빈 질의 파라미터는 500 이 아니라 400 이다`() {
+        for ((path, token) in listOf("/api/v1/terms?=false" to null, "/api/v1/terms?a&=1" to null, "/api/v1/trips?=false" to newToken())) {
+            withClue(path) {
+                val (status, body) = jdk("GET", path, token)
+                status shouldBe 400
+                body["error"]["code"].asText() shouldBe "VALIDATION_ERROR"
+                body["error"]["traceId"].asText().shouldNotBeBlank()
+            }
+        }
+    }
+
+    /** 실측(수정 전): 공백은 변환 결과가 null 이라 타입 불일치가 아니라 `MissingPathVariableException` 으로 와 500 이었다. */
+    @Test
+    fun `경로변수가 공백이면 500 이 아니라 400 이고 어느 변수인지 알린다`() {
+        val token = newToken()
+        val trip = jdk("GET", "/api/v1/trips/%20", token)
+        val kind = jdk("PATCH", "/api/v1/me/notification-settings/%20", token, "application/json", "{}")
+
+        trip.first shouldBe 400
+        trip.second["error"]["fields"][0]["field"].asText() shouldBe "tripId"
+        kind.first shouldBe 400
+        kind.second["error"]["fields"][0]["field"].asText() shouldBe "kind"
+    }
+
+    /** 실측(수정 전): 메서드와 상관없이 `MultipartException`("Failed to parse multipart servlet request")으로 500 이었다. */
+    @Test
+    fun `boundary 없는 multipart Content-Type 도 500 이 아니다`() {
+        jdk("GET", "/api/v1/terms", contentType = "multipart/form-data").first shouldBe 200
+        jdk("POST", "/api/v1/trips", newToken(), "multipart/form-data", "x").first shouldBe 415
+    }
+
     // ── 목적지 수 상한 10(2026-12-14) — 0박 목적지는 Σ박수에 안 걸려 개수가 무제한이었다 ──────────────────
 
     /** [n] 곳짜리 여행 본문. 첫 목적지만 2박, 나머지는 0박이라 Σ박수(2) 검사는 늘 통과한다. */

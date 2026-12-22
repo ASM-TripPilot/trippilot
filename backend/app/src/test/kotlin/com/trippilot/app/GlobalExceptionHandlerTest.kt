@@ -21,9 +21,11 @@ import org.springframework.http.MediaType
 import org.junit.jupiter.api.Test
 import org.slf4j.LoggerFactory
 import org.slf4j.MDC
+import org.springframework.core.MethodParameter
 import org.springframework.web.HttpMediaTypeNotAcceptableException
 import org.springframework.web.HttpMediaTypeNotSupportedException
 import org.springframework.web.HttpRequestMethodNotSupportedException
+import org.springframework.web.bind.MissingPathVariableException
 import org.springframework.web.context.request.async.AsyncRequestNotUsableException
 import ch.qos.logback.classic.Level
 import ch.qos.logback.classic.Logger
@@ -247,6 +249,14 @@ class GlobalExceptionHandlerTest {
         res.headers.contentType shouldBe MediaType.APPLICATION_JSON
         res.body!!.error.code shouldBe "VALIDATION_ERROR"
         logs.filter { it.level == Level.ERROR }.shouldBeEmpty()
+    }
+
+    @Test
+    fun `변환 전부터 없는 경로변수는 매핑과 시그니처가 어긋난 우리 버그라 500 이고 변환 뒤 빈 것만 400 이다`() {
+        val param = MethodParameter(String::class.java.getMethod("charAt", Int::class.javaPrimitiveType), 0)
+
+        handler.handleMissingPathVariable(MissingPathVariableException("tripId", param, false))!!.statusCode.value() shouldBe 500
+        handler.handleMissingPathVariable(MissingPathVariableException("tripId", param, true))!!.statusCode.value() shouldBe 400
     }
 
     private fun <T> captured(block: () -> T): Pair<T, List<ILoggingEvent>> {
