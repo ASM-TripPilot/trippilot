@@ -221,8 +221,10 @@ def render(entries: list[dict]) -> dict[str, str]:
         files[f"{slug}.html"] = page(label, md_to_html(entry["body"]), back=True)
         previous = ""
         # 이전 판마다 **바로 다음 판**의 시행 전까지 적용됐다 — 판이 셋이면 1.0 은 1.1 시행 전까지다(대표 판 기준으로 쓰면 틀린다).
+        # 제목에 '이전 판'이라 쓰지 않는다 — 배포는 머지 때 한 번이라, 다음 판 시행 전(공지 기간)에도 현행인 판이 '이전'으로 나갔다.
+        # 날짜로 갈라 '현행'이라 쓰면 시행일이 지나도 다시 안 만들어져 거꾸로 틀린다. 적용 범위는 언제 읽어도 참이다.
         for old, nxt in zip(older, versions[1:]):
-            files[f"{slug}-v{old['version']}.html"] = page(f"{label} (v{old['version']}, 이전 판)", md_to_html(old["body"]), back=True)
+            files[f"{slug}-v{old['version']}.html"] = page(f"{label} (v{old['version']}, v{nxt['version']} 시행 전까지 적용)", md_to_html(old["body"]), back=True)
             previous += (f' · <a href="{slug}-v{html.escape(old["version"])}.html">{"직전" if nxt is entry else "이전"} 판 v{html.escape(old["version"])}</a>'
                          f' (v{html.escape(nxt["version"])} 시행 전까지 적용)')
         links.append(
