@@ -220,10 +220,11 @@ def render(entries: list[dict]) -> dict[str, str]:
         label, slug = KINDS[kind]
         files[f"{slug}.html"] = page(label, md_to_html(entry["body"]), back=True)
         previous = ""
-        for old in older:
+        # 이전 판마다 **바로 다음 판**의 시행 전까지 적용됐다 — 판이 셋이면 1.0 은 1.1 시행 전까지다(대표 판 기준으로 쓰면 틀린다).
+        for old, nxt in zip(older, versions[1:]):
             files[f"{slug}-v{old['version']}.html"] = page(f"{label} (v{old['version']}, 이전 판)", md_to_html(old["body"]), back=True)
-            previous += (f' · <a href="{slug}-v{html.escape(old["version"])}.html">직전 판 v{html.escape(old["version"])}</a>'
-                         f' (v{html.escape(entry["version"])} 시행 전까지 적용)')
+            previous += (f' · <a href="{slug}-v{html.escape(old["version"])}.html">{"직전" if nxt is entry else "이전"} 판 v{html.escape(old["version"])}</a>'
+                         f' (v{html.escape(nxt["version"])} 시행 전까지 적용)')
         links.append(
             f'<li><a href="{slug}.html">{html.escape(label)}</a>'
             f' <small>v{html.escape(entry["version"])} · 시행 {html.escape(entry["effective"][:10])}{previous}</small></li>'
