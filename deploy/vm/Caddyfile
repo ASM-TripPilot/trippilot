@@ -49,16 +49,21 @@
 	root * /srv/web
 	# CloudFront 가 Compress=true 였다(11-27 확인) — 번들이 수 MB 라 압축이 없으면 첫 로딩이 몇 배 느리다. API 는 운영 nginx 도 압축 안 함.
 	encode zstd gzip
+	# 숨김 파일(.git·.env 등)은 어느 깊이든 404 — 아래 file_server 둘 다(썸네일·회사 소개 블록과 같다). 있는 숨김 파일은 index.html 로 대체하지 않고 404.
 	@hashed path /_expo/* /assets/*
 	handle @hashed {
 		@exists file
 		header @exists Cache-Control "public, max-age=31536000, immutable"
-		file_server
+		file_server {
+			hide .*
+		}
 	}
 	handle {
 		# CloudFront 가 403/404 를 index.html 로 돌려주던 것과 같다.
 		try_files {path} /index.html
-		file_server
+		file_server {
+			hide .*
+		}
 		header Cache-Control "no-cache"
 	}
 }
@@ -68,7 +73,9 @@
 {$IMG_HOST} {
 	root * /srv/img
 	header Cache-Control "public, max-age=86400"
-	file_server
+	file_server {
+		hide .*
+	}
 }
 
 # 회사 소개(정적 한 장, deploy/vm/site). 이름은 .env 를 거치지 않는다 — 리허설 이름을 따로 둘 일이 없다.
