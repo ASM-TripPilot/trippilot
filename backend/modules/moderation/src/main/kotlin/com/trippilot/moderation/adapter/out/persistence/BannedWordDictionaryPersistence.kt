@@ -66,6 +66,10 @@ class JpaBannedWordDictionaryRepository(
             log.error("moderation.dictionary unreadable version={} — 검사를 막는다(503)", entity.dictVersion)
             return null
         }
+        // 일부만 깨졌으면 그 금칙어만 조용히 빠진다(부분 fail-open) — 막지는 않되 침묵하지 않는다(INV-4).
+        if (entries.size < raw.size) {
+            log.warn("moderation.dictionary skipped={} of {} version={} — 깨진 항목은 검사에서 빠진다", raw.size - entries.size, raw.size, entity.dictVersion)
+        }
         return BannedWordDictionary(version = entity.dictVersion, entries = entries, active = entity.active)
     }
 

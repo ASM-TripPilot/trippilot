@@ -1,5 +1,9 @@
 package com.trippilot.app.moderation
 
+import ch.qos.logback.classic.Level
+import ch.qos.logback.classic.Logger
+import ch.qos.logback.classic.spi.ILoggingEvent
+import ch.qos.logback.core.read.ListAppender
 import com.trippilot.core.error.ModerationUnavailable
 import com.trippilot.moderation.api.TextModerationFacade
 import com.trippilot.testsupport.AbstractPostgresIntegrationTest
@@ -8,6 +12,7 @@ import io.kotest.assertions.withClue
 import io.kotest.matchers.nulls.shouldBeNull
 import io.kotest.matchers.shouldBe
 import org.junit.jupiter.api.Test
+import org.slf4j.LoggerFactory
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.boot.test.context.SpringBootTest
 import org.springframework.jdbc.core.JdbcTemplate
@@ -63,14 +68,23 @@ class ModerationDictionaryIT : AbstractPostgresIntegrationTest() {
     }
 
     @Test
-    fun `못 읽는 항목만 빼고 나머지 항목으로 검사한다`() {
-        withActiveDictionary("""["x", 1, {"word":{"a":1}}, {"word":"나쁜말","category":7}, {"word":"욕설","category":"PROFANITY"}]""") {
-            moderation.inspect("이건나쁜말").let {
-                it.clean shouldBe false
-                it.category shouldBe "UNKNOWN"
+    fun `못 읽는 항목만 빼고 나머지 항목으로 검사한다 — 빠진 개수는 WARN 으로 남긴다`() {
+        // 빠진 금칙어는 그 말만 통과시킨다(부분 fail-open) — 막지는 않으니 로그가 유일한 신호다(INV-4).
+        val logger = LoggerFactory.getLogger("com.trippilot.moderation.adapter.out.persistence.JpaBannedWordDictionaryRepository") as Logger
+        val captured = ListAppender<ILoggingEvent>().apply { start() }
+        logger.addAppender(captured)
+        try {
+            withActiveDictionary("""["x", 1, {"word":{"a":1}}, {"word":"나쁜말","category":7}, {"word":"욕설","category":"PROFANITY"}]""") {
+                moderation.inspect("이건나쁜말").let {
+                    it.clean shouldBe false
+                    it.category shouldBe "UNKNOWN"
+                }
+                moderation.inspect("욕설이다").category shouldBe "PROFANITY"
+                moderation.inspect("괜찮은 말").clean shouldBe true
             }
-            moderation.inspect("욕설이다").category shouldBe "PROFANITY"
-            moderation.inspect("괜찮은 말").clean shouldBe true
+        } finally {
+            logger.detachAppender(captured)
         }
+        captured.list.any { it.level == Level.WARN && "skipped=3 of 5" in it.formattedMessage } shouldBe true
     }
 }
