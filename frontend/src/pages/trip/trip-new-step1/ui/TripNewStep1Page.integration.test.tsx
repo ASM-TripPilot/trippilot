@@ -446,7 +446,7 @@ describe('제출·예외 배선 (I-1~I-7)', () => {
       await waitFor(() =>
         expect(
           screen.queryByTestId('trip-wizard-submit-rejected-banner')
-        ).toBeNull()
+        ).not.toBeOnTheScreen()
       );
     });
 
@@ -769,7 +769,9 @@ describe('여행지 편집 시트 (W-1~W-6)', () => {
       fireEvent.press(screen.getByTestId('trip-wizard-destination-remove-2'));
 
       await waitFor(() =>
-        expect(screen.queryByTestId('trip-wizard-destination-row-3')).toBeNull()
+        expect(
+          screen.queryByTestId('trip-wizard-destination-row-3')
+        ).not.toBeOnTheScreen()
       );
       expect(screen.queryByTestId('trip-wizard-destination-row-2')).toBeNull();
       const row1 = screen.getByTestId('trip-wizard-destination-row-1');
@@ -793,7 +795,9 @@ describe('여행지 편집 시트 (W-1~W-6)', () => {
 
       // 닫힘(조건부 마운트 해제)
       await waitFor(() =>
-        expect(screen.queryByTestId('trip-wizard-destination-sheet')).toBeNull()
+        expect(
+          screen.queryByTestId('trip-wizard-destination-sheet')
+        ).not.toBeOnTheScreen()
       );
       // 스토어 불변 — "적용=커밋" 구현이면 여기서 값이 달라져 red.
       expect(useTripWizardStore.getState().destinations).toEqual(snapshot);
@@ -906,7 +910,9 @@ describe('기간 편집 시트 (W-1~W-5)', () => {
         await screen.findByTestId('trip-wizard-period-cell-start-2026-06-20')
       ).toBeOnTheScreen();
       expect(mark('end', '2026-06-23')).toBeOnTheScreen();
-      await waitFor(() => expect(mark('end', '2026-06-15')).toBeNull());
+      await waitFor(() =>
+        expect(mark('end', '2026-06-15')).not.toBeOnTheScreen()
+      );
     });
   });
 
@@ -936,7 +942,9 @@ describe('기간 편집 시트 (W-1~W-5)', () => {
       expect(useTripWizardStore.getState().endDate).toBe('2026-06-13');
       expect(useTripWizardStore.getState().presetCode).toBeUndefined();
       await waitFor(() =>
-        expect(screen.queryByTestId('trip-wizard-period-sheet')).toBeNull()
+        expect(
+          screen.queryByTestId('trip-wizard-period-sheet')
+        ).not.toBeOnTheScreen()
       );
     });
   });
@@ -1117,7 +1125,9 @@ describe('동행 편집 시트 (C-1~C-6)', () => {
       await waitFor(() => expect(useTripWizardStore.getState().party).toBe(3));
       expect(useTripWizardStore.getState().companionType).toBe('친구');
       await waitFor(() =>
-        expect(screen.queryByTestId('trip-wizard-companion-sheet')).toBeNull()
+        expect(
+          screen.queryByTestId('trip-wizard-companion-sheet')
+        ).not.toBeOnTheScreen()
       );
     });
   });
@@ -1504,7 +1514,9 @@ describe('취향 편집 시트 (PI·PA)', () => {
         ])
       );
       await waitFor(() =>
-        expect(screen.queryByTestId('trip-wizard-pref-sheet')).toBeNull()
+        expect(
+          screen.queryByTestId('trip-wizard-pref-sheet')
+        ).not.toBeOnTheScreen()
       );
     });
   });
@@ -1522,7 +1534,9 @@ describe('취향 편집 시트 (PI·PA)', () => {
       await waitFor(() => expect(chip('rest')).toBeSelected());
       fireEvent.press(screen.getByTestId('trip-wizard-pref-sheet-apply'));
       await waitFor(() =>
-        expect(screen.queryByTestId('trip-wizard-pref-sheet')).toBeNull()
+        expect(
+          screen.queryByTestId('trip-wizard-pref-sheet')
+        ).not.toBeOnTheScreen()
       );
 
       await openSheet('preference');
@@ -1783,7 +1797,9 @@ describe('취향 편집 시트 (PI·PA)', () => {
 
   async function waitForSheetClosed(): Promise<void> {
     await waitFor(() =>
-      expect(screen.queryByTestId('trip-wizard-pref-sheet')).toBeNull()
+      expect(
+        screen.queryByTestId('trip-wizard-pref-sheet')
+      ).not.toBeOnTheScreen()
     );
   }
 
@@ -3845,7 +3861,7 @@ describe('지역 밖 꼭 갈 곳 — 보이고, 고르면 반영된다', () => {
     fireEvent.press(screen.getByTestId('trip-wizard-outside-notice-remove'));
 
     // 단언 — 안내가 걷히고, 남원 카드가 사라지고, 경복궁은 남는다.
-    await waitFor(() => expect(notice()).toBeNull());
+    await waitFor(() => expect(notice()).not.toBeOnTheScreen());
     expect(card(GWANGHALLU)).toBeNull();
     expect(card(GYEONGBOK)).toBeOnTheScreen();
     expect(
@@ -3871,7 +3887,7 @@ describe('지역 밖 꼭 갈 곳 — 보이고, 고르면 반영된다', () => {
 
     fireEvent.press(screen.getByTestId('trip-wizard-outside-notice-keep'));
 
-    await waitFor(() => expect(notice()).toBeNull());
+    await waitFor(() => expect(notice()).not.toBeOnTheScreen());
     expect(card(GWANGHALLU)).toBeOnTheScreen();
     expect(card(GYEONGBOK)).toBeOnTheScreen();
 
@@ -3900,7 +3916,7 @@ describe('지역 밖 꼭 갈 곳 — 보이고, 고르면 반영된다', () => {
 
     // 실행 — 전북을 더한다 → 남원은 이제 여행 지역 안.
     act(() => addCity('전북특별자치도', '52'));
-    await waitFor(() => expect(notice()).toBeNull());
+    await waitFor(() => expect(notice()).not.toBeOnTheScreen());
     expect(card(GWANGHALLU)).toBeOnTheScreen();
 
     // 실행 — 전북(seq 2)을 뺀다 → 다시 밖.
@@ -3920,7 +3936,7 @@ describe('지역 밖 꼭 갈 곳 — 보이고, 고르면 반영된다', () => {
     await waitFor(() => expectNotice(1));
 
     act(() => useTripWizardStore.getState().removeMustVisit(GWANGHALLU));
-    await waitFor(() => expect(notice()).toBeNull());
+    await waitFor(() => expect(notice()).not.toBeOnTheScreen());
     expect(card(GYEONGBOK)).toBeOnTheScreen();
   });
 
@@ -3933,7 +3949,7 @@ describe('지역 밖 꼭 갈 곳 — 보이고, 고르면 반영된다', () => {
     expectNotice(1);
 
     fireEvent.press(screen.getByTestId('trip-wizard-outside-notice-keep'));
-    await waitFor(() => expect(notice()).toBeNull());
+    await waitFor(() => expect(notice()).not.toBeOnTheScreen());
 
     // 실행 — 꼭 갈 곳 고르기에서 해운대가 더해진 것과 같은 스토어 문.
     act(() =>
@@ -3989,7 +4005,7 @@ describe('지역 밖 꼭 갈 곳 — 보이고, 고르면 반영된다', () => {
     // 실행 — 대기 중 [빼기]. 공용 연타 가드 창이 있다면 닫아 둔다(엉뚱한 이유의 red 방지).
     resetPressGuard();
     fireEvent.press(screen.getByTestId('trip-wizard-outside-notice-remove'));
-    await waitFor(() => expect(card(GWANGHALLU)).toBeNull());
+    await waitFor(() => expect(card(GWANGHALLU)).not.toBeOnTheScreen());
 
     // 실행 — 응답을 푼다.
     await act(async () => {
@@ -4046,7 +4062,7 @@ describe('지역 밖 꼭 갈 곳 — 보이고, 고르면 반영된다', () => {
 
     // 실행
     fireEvent.press(screen.getByTestId('trip-wizard-outside-notice-remove'));
-    await waitFor(() => expect(notice()).toBeNull());
+    await waitFor(() => expect(notice()).not.toBeOnTheScreen());
     pressNext();
 
     // 단언
@@ -4134,7 +4150,9 @@ describe('일과 시간 (TRIP-1308)', () => {
     fireEvent.press(screen.getByTestId('trip-wizard-daywindow-apply'));
 
     await waitFor(() =>
-      expect(screen.queryByTestId('trip-wizard-daywindow-sheet')).toBeNull()
+      expect(
+        screen.queryByTestId('trip-wizard-daywindow-sheet')
+      ).not.toBeOnTheScreen()
     );
     expect(
       screen.getByTestId('trip-wizard-summary-daywindow-sub')

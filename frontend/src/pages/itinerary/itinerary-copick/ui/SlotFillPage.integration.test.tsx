@@ -3246,7 +3246,7 @@ describe('PARTIAL 폴링·확정 잠금·조회 실패', () => {
           () =>
             expect(
               screen.queryByTestId('itinerary-copick-confirm-locked')
-            ).toBeNull(),
+            ).not.toBeOnTheScreen(),
           { timeout: POLL_WAIT_MS }
         );
         expect(
@@ -3302,7 +3302,7 @@ describe('PARTIAL 폴링·확정 잠금·조회 실패', () => {
           () =>
             expect(
               screen.queryByTestId('itinerary-copick-confirm-locked')
-            ).toBeNull(),
+            ).not.toBeOnTheScreen(),
           { timeout: POLL_WAIT_MS }
         );
         const confirm = screen.getByTestId('itinerary-copick-slotfill-confirm');

@@ -560,7 +560,7 @@ describe('🔴 TRIP-1055 AC-5·8 · 확인하면 그 여행만 지우고 목록�
 
     // 단언 ② — 목록을 다시 받아 A 가 사라진다(홈이 구독하는 같은 키가 무효화됐다는 관찰).
     await waitFor(() =>
-      expect(screen.queryByTestId(`my-trip-card-${A}`)).toBeNull()
+      expect(screen.queryByTestId(`my-trip-card-${A}`)).not.toBeOnTheScreen()
     );
     expect(screen.queryByTestId('my-trip-delete-dialog')).toBeNull();
     expect(count('GET /api/v1/trips')).toBe(2);
@@ -587,7 +587,7 @@ describe('🔴 TRIP-1055 AC-5 · 누른 카드의 여행을 지운다 — 맨 �
     // 단언 — C 의 DELETE 한 줄뿐, C 카드만 사라지고 A 는 남는다.
     expect(deletes()).toEqual([`DELETE /api/v1/trips/${C}`]);
     await waitFor(() =>
-      expect(screen.queryByTestId(`my-trip-card-${C}`)).toBeNull()
+      expect(screen.queryByTestId(`my-trip-card-${C}`)).not.toBeOnTheScreen()
     );
     expect(screen.getByTestId(`my-trip-card-${A}`)).toBeOnTheScreen();
   });
@@ -616,7 +616,7 @@ describe('🔴 TRIP-1055 AC-6 · 연타해도 두 번째 DELETE 는 없다', () 
 
     // 단언 ② — 끝난 뒤에도 1번(늦게 출발한 두 번째 요청이 없다).
     await waitFor(() =>
-      expect(screen.queryByTestId(`my-trip-card-${A}`)).toBeNull()
+      expect(screen.queryByTestId(`my-trip-card-${A}`)).not.toBeOnTheScreen()
     );
     expect(deletes()).toHaveLength(1);
   });
@@ -672,7 +672,7 @@ describe('🔴 TRIP-1055 AC-6·7 · 대기 중 취소한 요청의 결과는 새
       `DELETE /api/v1/trips/${C}`,
     ]);
     await waitFor(() =>
-      expect(screen.queryByTestId(`my-trip-card-${C}`)).toBeNull()
+      expect(screen.queryByTestId(`my-trip-card-${C}`)).not.toBeOnTheScreen()
     );
   });
 
@@ -686,7 +686,7 @@ describe('🔴 TRIP-1055 AC-6·7 · 대기 중 취소한 요청의 결과는 새
       openGates();
     });
     await waitFor(() =>
-      expect(screen.queryByTestId(`my-trip-card-${A}`)).toBeNull()
+      expect(screen.queryByTestId(`my-trip-card-${A}`)).not.toBeOnTheScreen()
     );
 
     // 단언 ① — C 의 다이얼로그는 그대로 열려 있고 C 카드도 있다. 나간 DELETE 는 여전히 A 하나.
@@ -704,7 +704,7 @@ describe('🔴 TRIP-1055 AC-6·7 · 대기 중 취소한 요청의 결과는 새
       `DELETE /api/v1/trips/${C}`,
     ]);
     await waitFor(() =>
-      expect(screen.queryByTestId(`my-trip-card-${C}`)).toBeNull()
+      expect(screen.queryByTestId(`my-trip-card-${C}`)).not.toBeOnTheScreen()
     );
     expect(screen.queryByTestId('my-trip-delete-dialog')).toBeNull();
   });
@@ -757,12 +757,16 @@ describe('🔴 TRIP-1055 Q5 · 404 는 "이미 없다" — 목록만 다시 받�
     // 단언
     // CI 러너는 404 → 무효화 → 재조회 왕복이 기본 1초를 넘길 때가 있다(PR #780 CI 실측) — 한도만 늘린다.
     await waitFor(
-      () => expect(screen.queryByTestId('my-trip-delete-dialog')).toBeNull(),
+      () =>
+        expect(
+          screen.queryByTestId('my-trip-delete-dialog')
+        ).not.toBeOnTheScreen(),
       { timeout: 5000 }
     );
     expect(screen.queryByTestId('my-trip-delete-error')).toBeNull();
     await waitFor(
-      () => expect(screen.queryByTestId(`my-trip-card-${A}`)).toBeNull(),
+      () =>
+        expect(screen.queryByTestId(`my-trip-card-${A}`)).not.toBeOnTheScreen(),
       { timeout: 5000 }
     );
     expect(count('GET /api/v1/trips')).toBe(2);
@@ -791,7 +795,7 @@ describe('🔴 확정·시작 전 여행도 ⋯ → 삭제 → 확인 창으로 
     // 단언 ② — B 의 DELETE 한 줄, 목록을 다시 받아 B 카드·확인 창이 사라지고 A 는 남는다.
     expect(deletes()).toEqual([`DELETE /api/v1/trips/${B}`]);
     await waitFor(() =>
-      expect(screen.queryByTestId(`my-trip-card-${B}`)).toBeNull()
+      expect(screen.queryByTestId(`my-trip-card-${B}`)).not.toBeOnTheScreen()
     );
     expect(screen.queryByTestId('my-trip-delete-dialog')).toBeNull();
     expect(count('GET /api/v1/trips')).toBe(2);
@@ -837,7 +841,7 @@ describe('🔴 완료 배너가 가리키는 여행을 지우면 배너가 내�
     await openDialogForB();
     fireEvent.press(screen.getByTestId('my-trip-delete-confirm'));
     await waitFor(() =>
-      expect(screen.queryByTestId(`my-trip-card-${B}`)).toBeNull()
+      expect(screen.queryByTestId(`my-trip-card-${B}`)).not.toBeOnTheScreen()
     );
 
     // 단언 — 카드가 빠진 뒤에 본다(배너는 목록과 따로 남는다, 02a ★6). 한 번 더 기다려도 다시 안 뜬다.
@@ -856,7 +860,7 @@ describe('🔴 완료 배너가 가리키는 여행을 지우면 배너가 내�
     await openDialogFor(A);
     fireEvent.press(screen.getByTestId('my-trip-delete-confirm'));
     await waitFor(() =>
-      expect(screen.queryByTestId(`my-trip-card-${A}`)).toBeNull()
+      expect(screen.queryByTestId(`my-trip-card-${A}`)).not.toBeOnTheScreen()
     );
 
     // 단언 — 아무 삭제나 배너를 내리지 않는다(02a ★7).
@@ -3698,7 +3702,7 @@ describe('내 여행 목록 배선 — 완료 배너·여행 중 고정·정렬'
         expect(deletes()).toEqual([`DELETE /api/v1/trips/N1`]);
         expect(pinnedWrites()).toEqual([[PINNED_KEY, []]]);
         await waitFor(() =>
-          expect(screen.queryByTestId(card('N1'))).toBeNull()
+          expect(screen.queryByTestId(card('N1'))).not.toBeOnTheScreen()
         );
       });
 
