@@ -267,6 +267,7 @@ paths:
                 termsVersion: { type: string }
       responses:
         '200': { description: 반영 완료 }
+        '404': { description: 그 약관 종류의 현행 판이 없음 }
 
   /me/marketing-consent:
     put:
@@ -327,7 +328,7 @@ paths:
               properties:
                 osPermission: { type: string, enum: [GRANTED, DENIED, NOT_DETERMINED] }
       responses:
-        '200': { description: 반영 완료 }
+        '204': { description: 반영 완료(본문 없음) }
 
   /me/profile:
     get:
@@ -1452,6 +1453,7 @@ paths:
         '201':
           description: SKIPPED 실적 생성 — 허브·기록은 skippedAt 로 건너뜀을 판정한다(상태는 timestamp 파생, INV-U5-01)
           content: { application/json: { schema: { $ref: '#/components/schemas/VisitCheck' } } }
+        '404': { description: 여행 없음/타 계정 }
         '409': { description: '그 슬롯에 이미 실적이 있음 — 같은 건너뜀 재전송은 VISIT_ALREADY_RECORDED, 다른 기록은 VISIT_CONFLICT(도착분은 기존 skip 경로로)' }
   /trips/{tripId}/visits/{visitCheckId}/skip:
     parameters:
@@ -4174,8 +4176,10 @@ components:
             message: { type: string }
             traceId: { type: string }
             fields:
-              type: array
-              description: VALIDATION_ERROR 에만 존재.
+              type: [array, "null"]
+              description: >
+                필드 단위 오류가 있을 때만 배열이다(VALIDATION_ERROR 의 일부). 그 밖의 오류에서는 **null 로 온다** —
+                다른 계약 필드처럼 생략되지 않는다(퍼징 2026-12-23 실측). 읽는 쪽은 null 을 빈 목록으로 다룬다.
               items:
                 type: object
                 properties:
