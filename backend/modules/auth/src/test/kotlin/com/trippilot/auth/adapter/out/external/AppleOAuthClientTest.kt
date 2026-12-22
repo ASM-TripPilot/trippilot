@@ -15,6 +15,7 @@ import com.trippilot.core.error.ProviderNotSupported
 import com.trippilot.core.error.UpstreamUnavailable
 import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.core.spec.style.StringSpec
+import io.kotest.matchers.ints.shouldBeLessThanOrEqual
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.string.shouldNotContain
 import io.kotest.property.Arb
@@ -32,6 +33,7 @@ import org.springframework.web.client.RestClient
 import org.springframework.web.client.RestTemplate
 import java.time.Instant
 import java.util.Date
+import java.util.concurrent.atomic.AtomicInteger
 
 /**
  * Apple 은 userinfo 가 없어 **우리가 서명을 검증한다** — 그래서 이 테스트가 재는 것은 파싱이 아니라 **차단**이다.
@@ -109,6 +111,23 @@ class AppleOAuthClientTest : StringSpec({
         ex.source shouldBe Provider.APPLE.name
     }
 
+    "모르는 kid 를 쏟아부어도 Apple JWKS 조회는 토큰 수만큼 늘지 않고, 아는 kid 는 그대로 통과한다 (TRIP-934)" {
+        // 수정 전: 모르는 kid 하나마다 캐시를 뚫고 Apple 에 GET 이 나갔다 — 50개면 51번(첫 적재 + 50).
+        val fetches = AtomicInteger()
+        val client = appleClient(fetches = fetches)
+        val stranger = RSAKeyGenerator(2048).generate()
+
+        repeat(50) { i ->
+            // 401(키 없음) 또는 503(재조회 상한) — 어느 쪽이든 프로필은 안 나온다.
+            shouldThrow<RuntimeException> {
+                client.fetchProfileByAccessToken(appleIdToken(key = RSAKey.Builder(stranger).keyID("unknown-$i").build()))
+            }
+        }
+
+        fetches.get() shouldBeLessThanOrEqual 2
+        client.fetchProfileByAccessToken(appleIdToken()).providerSub shouldBe APPLE_SUB
+    }
+
     "설정이 안 주입된 환경은 501 이다 — 인증 실패(401)와 갈린다" {
         val ex = shouldThrow<ProviderNotSupported> {
             appleClient(clientId = "").fetchProfileByAccessToken(appleIdToken())
@@ -183,11 +202,12 @@ private fun appleClient(
     issuer: String = APPLE_ISSUER,
     jwksUri: String = APPLE_JWKS_URI,
     jwksResponse: DefaultResponseCreator = withSuccess(trustedJwks, MediaType.APPLICATION_JSON),
+    fetches: AtomicInteger = AtomicInteger(),
 ): AppleOAuthClient {
     val jwksTemplate = RestTemplate()
     MockRestServiceServer.bindTo(jwksTemplate).ignoreExpectOrder(true).build()
         .expect(manyTimes(), requestTo(jwksUri))
-        .andRespond(jwksResponse)
+        .andRespond { request -> fetches.incrementAndGet(); jwksResponse.createResponse(request) }
 
     return AppleOAuthClient(
         props = SocialProviderProperties(

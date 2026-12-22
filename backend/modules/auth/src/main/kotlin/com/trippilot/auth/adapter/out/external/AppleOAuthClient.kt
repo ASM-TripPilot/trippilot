@@ -1,5 +1,11 @@
 package com.trippilot.auth.adapter.out.external
 
+import com.nimbusds.jose.RemoteKeySourceException
+import com.nimbusds.jose.jwk.JWKSet
+import com.nimbusds.jose.jwk.source.JWKSetCacheRefreshEvaluator
+import com.nimbusds.jose.jwk.source.JWKSetSource
+import com.nimbusds.jose.jwk.source.JWKSourceBuilder
+import com.nimbusds.jose.proc.SecurityContext
 import com.trippilot.auth.domain.Provider
 import com.trippilot.auth.domain.SocialProfile
 import com.trippilot.auth.domain.port.ProviderTokenRevocationPort
@@ -62,14 +68,13 @@ class AppleOAuthClient(
     /**
      * 첫 애플 로그인에서만 만들어진다 — Apple 미설정 환경에서 부팅이 깨지지 않게.
      *
-     * JWKS 키 캐싱은 Nimbus 소관이라 **알려진 `kid` 는** 매 로그인마다 Apple 을 부르지 않는다.
+     * 키는 5분 캐시하고, **모르는 `kid` 때문의 재조회는 30초에 두 번까지다**(Nimbus 기본 상한, TRIP-934).
+     * 소스를 직접 짓는 이유: Spring 의 `withJwkSetUri` 는 이 상한을 끈 채(`rateLimited(false)`) 짓고 켤 손잡이가 없다 —
+     * `.cache(Cache)` 를 물려도 모르는 kid 는 그 캐시를 비우고 다시 부른다. 그래서 예전에는 새 난수 `kid` 를 단 토큰마다
+     * Apple 에 GET 이 한 번씩 나갔다(무인증 엔드포인트라 요청 수가 곧 아웃바운드 수 — 게이트웨이 상한은 IP 당 10r/s).
      *
-     * ponytail: **미지 `kid` 는 캐시를 뚫는다.** Spring 이 `JWKSourceBuilder` 를 `rateLimited(false)`
-     * 로 짓고, Nimbus 는 selector 가 키를 못 찾으면 강제 재조회한다 — 매번 새 난수 `kid` 를 단 토큰을
-     * 쏟아부으면 요청당 Apple 아웃바운드 GET 이 한 번씩 나간다(이 엔드포인트는 무인증이고 리포에
-     * 레이트리미터 구현이 없다). 계정 탈취는 아니다(미지 kid 는 401 로 올바르게 막힌다) — **가용성**
-     * 문제이고, Apple 이 egress 를 조이면 정상 사용자가 503 을 맞는다. 상한을 올리는 길은
-     * `NimbusJwtDecoder` 에 `.cache(Cache)` 를 물리거나 애플 토큰 경로에 요청 상한을 거는 것. (TRIP-934)
+     * ponytail: 상한에 막힌 요청은 503 이다(재시도로 풀린다). Apple 이 키를 막 바꾼 30초 안에 이런 요청이 겹치면
+     * 새 키를 단 정상 사용자도 503 을 한 번 맞는다. 창을 줄이려면 `rateLimited(ms)`.
      */
     private val decoder: JwtDecoder by lazy { buildDecoder() }
 
@@ -99,8 +104,19 @@ class AppleOAuthClient(
 
     private fun buildDecoder(): JwtDecoder {
         val cfg = props.apple
-        return NimbusJwtDecoder.withJwkSetUri(cfg.jwksUri)
-            .restOperations(appleJwksRestTemplate)
+        val appleKeys = object : JWKSetSource<SecurityContext> {
+            override fun getJWKSet(refreshEvaluator: JWKSetCacheRefreshEvaluator, currentTime: Long, context: SecurityContext?): JWKSet =
+                try {
+                    JWKSet.parse(appleJwksRestTemplate.getForObject(cfg.jwksUri, String::class.java) ?: error("빈 JWKS 응답"))
+                } catch (e: Exception) {
+                    // Spring 의 소스와 같은 예외로 감싼다 — 이것만 '조회 실패'(503)로 읽힌다. 날것으로 올리면 Spring 이 토큰 형식 오류(401)로 접는다.
+                    throw RemoteKeySourceException("Apple JWKS 조회 실패", e)
+                }
+
+            override fun close() = Unit
+        }
+        // 재조회 상한은 기본값으로 켜져 있지만 이 줄의 목적이라 적어 둔다. 미리 갱신은 Spring 과 같이 끈다(백그라운드 스레드를 안 띄운다).
+        return NimbusJwtDecoder.withJwkSource(JWKSourceBuilder.create(appleKeys).refreshAheadCache(false).rateLimited(true).build())
             .build()
             .apply {
                 setJwtValidator(
@@ -135,7 +151,7 @@ class AppleOAuthClient(
             // 그대로 올리면 SocialAuthAdapter 가 401 SOCIAL_AUTH_FAILED 로 일반화한다 — 원인 비노출.
             throw e
         } catch (e: JwtException) {
-            // 여기 남는 것은 JWKS 를 못 가져온 경우다. 사용자 자격 문제가 아니라 일시 장애다(RESILIENCY-10).
+            // 여기 남는 것은 JWKS 를 못 가져온 경우다(재조회 상한에 걸린 것 포함). 사용자 자격 문제가 아니라 일시 장애다(RESILIENCY-10).
             throw UpstreamUnavailable(source = Provider.APPLE.name, fallbackApplied = false, cause = e)
         }
     }
