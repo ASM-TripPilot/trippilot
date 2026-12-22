@@ -3,6 +3,7 @@ package com.trippilot.app.config
 import com.fasterxml.jackson.databind.ObjectMapper
 import com.fasterxml.jackson.databind.SerializationFeature
 import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule
+import com.fasterxml.jackson.module.kotlin.KotlinFeature
 import com.fasterxml.jackson.module.kotlin.kotlinModule
 import com.trippilot.core.error.ValidationFailed
 import jakarta.servlet.http.HttpServletRequest
@@ -32,9 +33,13 @@ class WebConfig : WebMvcConfigurer {
     /**
      * 요청 본문을 읽는 매퍼만 NUL 을 거부한다(TRIP-1473, [NulRejectingJsonFactory]). 위 빈은 아웃박스·저장 행처럼
      * **서버가 쓴 값**을 다시 읽는 데도 쓰여, 거기서 거부하면 입력이 아니라 서버 상태가 400 으로 바뀐다.
+     *
+     * 같은 이유로 **원소 null 검사**도 여기만 켠다. Kotlin 모듈은 기본으로 `List<Item>` 의 원소 null 을 막지 않아
+     * `{"consents":[null]}` 이 그대로 들어와 NPE 500 이었다(퍼징 2026-12-23). 켜면 선언이 non-null 인 원소·맵 값의 null 은
+     * 본문 해석 실패(400)다. 일부러 받는 자리는 `List<X?>` 로 선언돼 있어 그대로다.
      */
     override fun extendMessageConverters(converters: MutableList<HttpMessageConverter<*>>) {
-        converters.add(0, MappingJackson2HttpMessageConverter(configured(ObjectMapper(NulRejectingJsonFactory()))))
+        converters.add(0, MappingJackson2HttpMessageConverter(configured(ObjectMapper(NulRejectingJsonFactory()), strictNulls = true)))
     }
 
     /**
@@ -54,8 +59,8 @@ class WebConfig : WebMvcConfigurer {
         })
     }
 
-    private fun configured(m: ObjectMapper): ObjectMapper = m
-        .registerModule(kotlinModule())
+    private fun configured(m: ObjectMapper, strictNulls: Boolean = false): ObjectMapper = m
+        .registerModule(kotlinModule { if (strictNulls) enable(KotlinFeature.NewStrictNullChecks) })
         .registerModule(JavaTimeModule())
         .disable(SerializationFeature.WRITE_DATES_AS_TIMESTAMPS)
 
