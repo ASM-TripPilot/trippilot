@@ -7,8 +7,10 @@ import jakarta.persistence.Column
 import jakarta.persistence.Entity
 import jakarta.persistence.Id
 import jakarta.persistence.Table
+import org.hibernate.annotations.ColumnTransformer
 import org.hibernate.annotations.JdbcTypeCode
 import org.hibernate.type.SqlTypes
+import org.slf4j.LoggerFactory
 import org.springframework.data.jpa.repository.JpaRepository
 import org.springframework.stereotype.Repository
 import java.time.Instant
@@ -25,9 +27,12 @@ class BannedWordDictionaryJpaEntity(
     @Column(name = "dict_version")
     var dictVersion: String,
 
+    // 원소는 `Any?` 로 받는다 — `Map<String, String>` 이면 객체가 아닌 원소·문자열이 아닌 값 하나로 Hibernate 가 적재에서 던져
+    // 검사 전체가 500 이 된다. 최상위가 배열이 아니면(스칼라·객체·jsonb null) 읽는 SQL 에서 NULL 로 바꾼다 — 아래에서 '못 읽은 사전'으로 막는다.
     @JdbcTypeCode(SqlTypes.JSON)
+    @ColumnTransformer(read = "CASE WHEN jsonb_typeof(entries) = 'array' THEN entries END")
     @Column(name = "entries")
-    var entries: List<Map<String, String>>,
+    var entries: List<Any?>?,
 
     @Column(name = "deployed_at")
     var deployedAt: Instant,
@@ -45,17 +50,26 @@ interface BannedWordDictionaryJpaRepository : JpaRepository<BannedWordDictionary
 class JpaBannedWordDictionaryRepository(
     private val jpa: BannedWordDictionaryJpaRepository,
 ) : BannedWordDictionaryRepository {
-    override fun findActive(): BannedWordDictionary? =
-        jpa.findFirstByActiveTrue()?.let { entity ->
-            BannedWordDictionary(
-                version = entity.dictVersion,
-                // 방어적 매핑 — word 누락/공백 항목은 스킵(매칭 불가), category 누락은 UNKNOWN.
-                // 손상 항목이 500(NoSuchElementException) 나지 않게 한다.
-                entries = entity.entries.mapNotNull { row ->
-                    val word = row["word"]?.takeIf { it.isNotBlank() } ?: return@mapNotNull null
-                    BannedWord(word, row["category"] ?: "UNKNOWN")
-                },
-                active = entity.active,
-            )
+    override fun findActive(): BannedWordDictionary? {
+        val entity = jpa.findFirstByActiveTrue() ?: return null
+        val raw = entity.entries
+        // 방어적 매핑 — 객체가 아니거나 word 가 없거나 공백인 항목은 스킵(매칭 불가), category 누락은 UNKNOWN.
+        // 손상 항목이 500(NoSuchElementException) 나지 않게 한다.
+        val entries = raw.orEmpty().mapNotNull { row ->
+            val m = row as? Map<*, *> ?: return@mapNotNull null
+            val word = (m["word"] as? String)?.takeIf { it.isNotBlank() } ?: return@mapNotNull null
+            BannedWord(word, m["category"] as? String ?: "UNKNOWN")
         }
+        // 사전을 아예 못 읽었거나(최상위가 배열이 아님) 항목이 있는데 하나도 못 읽었으면 **없는 사전**이다. 빈 사전으로 읽으면
+        // 모든 입력이 통과한다(fail-open) — 미로드와 같이 null 을 돌려 서비스가 503 으로 막게 한다(INV-B2).
+        if (raw == null || (raw.isNotEmpty() && entries.isEmpty())) {
+            log.error("moderation.dictionary unreadable version={} — 검사를 막는다(503)", entity.dictVersion)
+            return null
+        }
+        return BannedWordDictionary(version = entity.dictVersion, entries = entries, active = entity.active)
+    }
+
+    private companion object {
+        private val log = LoggerFactory.getLogger(JpaBannedWordDictionaryRepository::class.java)
+    }
 }
