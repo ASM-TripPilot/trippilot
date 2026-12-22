@@ -8,6 +8,9 @@
  *
  * 반환 `sheetProps` 는 시트가 열렸을 때만 값이 있다 — 소비처는 `<OtaChoiceSheet {...sheetProps} />` 로 꽂는다.
  * 대상: 'stay' = 호텔 상세 아웃바운드(상세 화면·인기 숙소 카드), 'browse' = 지역 숙소 목록(Trip.com 전체 보기).
+ *
+ * `src` 는 이 흐름을 쓰는 화면이 정하는 출처(`OUTBOUND_SRCS`) — 모든 이동에 `src` 쿼리로 붙는다. 선택 인자가 아니라
+ * 부르는 곳마다 반드시 적게 했다(빠뜨린 진입점이 tsc 에서 드러난다). 모르면(상세 화면에 출처 없이 들어옴) undefined.
  */
 import { useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
@@ -25,7 +28,8 @@ import {
   openBrowseOutbound,
   openStayOutbound,
   stayOutboundMode,
-  type OutboundQuery,
+  type OutboundSrc,
+  type OutboundTripQuery,
 } from './stayOutbound';
 
 export type OutboundTarget =
@@ -42,14 +46,14 @@ export type OutboundTarget =
 
 interface Pending {
   target: OutboundTarget;
-  query?: OutboundQuery;
+  query?: OutboundTripQuery;
 }
 
 // 전체 보기는 Trip.com 지역 목록으로만 간다(서버 계약 `/stays/browse/outbound`).
 const BROWSE_SOURCE = 'TRIPCOM';
 
-export function useStayOutboundFlow(): {
-  request: (target: OutboundTarget, query?: OutboundQuery) => void;
+export function useStayOutboundFlow(src: OutboundSrc | undefined): {
+  request: (target: OutboundTarget, query?: OutboundTripQuery) => void;
   sheetProps: OtaChoiceSheetProps | null;
 } {
   // 렌더 시점 1회 동기 판정(StayDetailPage 선례 — "판정 대기" 제3 상태가 안 생긴다).
@@ -94,7 +98,8 @@ export function useStayOutboundFlow(): {
 
   // 성공하면 시트를 닫고, 실패하면 시트를 error 얼굴로 연다 — 생략 경로(시트가 닫혀 있던 때)도 같다. 침묵 금지(BR-U1-55).
   async function runOutbound(next: Pending): Promise<void> {
-    const { target, query } = next;
+    const { target } = next;
+    const query = { ...next.query, src };
     const result =
       target.kind === 'stay'
         ? await openStayOutbound(target.stayId, () => {}, query)
@@ -104,7 +109,7 @@ export function useStayOutboundFlow(): {
     setOpen(failed);
   }
 
-  function request(target: OutboundTarget, query?: OutboundQuery): void {
+  function request(target: OutboundTarget, query?: OutboundTripQuery): void {
     const next = { target, query };
     setPending(next);
     if (noticeDismissed) {

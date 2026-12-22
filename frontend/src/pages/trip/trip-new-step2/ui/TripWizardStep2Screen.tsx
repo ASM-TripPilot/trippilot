@@ -1,4 +1,4 @@
-import { Fragment, type ReactElement } from 'react';
+import { Fragment, type ReactElement, type ReactNode } from 'react';
 import { Pressable, ScrollView, Text, View } from 'react-native';
 import { Button } from '@/shared/ui/Button';
 import { PlacePhoto } from '@/shared/ui/PlacePhoto';
@@ -93,6 +93,9 @@ export interface TripWizardStep2ScreenProps {
   /** TRIP-1082 — 있으면 **거점 편집 얼굴**(Figma `4700:2688`, l04 '거점 변경' 입구): 진행바·위저드
    *  문구·생성/숙소 없이 CTA 를 숨기고 하단 [완료] 하나. 누르면 일정이 안 만들어지는 라벨이라(INV-4). */
   onDone?: () => void;
+  /** 인기 숙소 줄 슬롯 — 안내 줄 아래에 그린다. 위저드 2/4 page 만 넘긴다(거점 편집 page 는 안 넘김). 화면은 위젯을
+   *  모르므로(프리뷰가 이 파일을 직접 문다) page 가 완성 노드를 넘긴다(e02 `curatedStays` 선례). */
+  curatedStays?: ReactNode;
 }
 
 /** 박별 거점 카드 한 행 — 탭하면 그 밤 번호로 오픈 신호를 낸다. 메타 한 줄(박·날짜·지역)과
@@ -222,6 +225,7 @@ export function TripWizardStep2Screen({
   onRetryAll,
   onRestart,
   onDone,
+  curatedStays,
 }: TripWizardStep2ScreenProps): ReactElement {
   const loading = variant === 'loading';
   const empty = variant === 'empty';
@@ -354,6 +358,7 @@ export function TripWizardStep2Screen({
                 </View>
 
                 {editing ? null : <GuideRow />}
+                {curatedStays}
               </View>
             </ScrollView>
 

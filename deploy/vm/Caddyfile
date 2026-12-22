@@ -2,9 +2,38 @@
 # 인증서는 Let's Encrypt HTTP 검증이라 그 이름의 DNS 가 이 VM 을 가리킨 뒤에야 발급된다.
 {
 	email {$ACME_EMAIL}
+	# 에러 줄(5xx — gateway 가 멈췄을 때 등)은 docker 로그로 가고 시간 제한이 없다 — 접근 로그와 같은 것을 지우고 IP 도 지운다.
+	# 클라이언트 IP 는 아래 접근 로그(최대 90일) 한 곳에만 남는다. 같은 요청은 시각으로 접근 로그에서 찾는다.
+	log default {
+		format filter {
+			request>remote_ip delete
+			request>remote_port delete
+			request>client_ip delete
+			request>headers delete
+			request>uri regexp \?.*$ ""
+		}
+	}
 }
 
 {$API_HOSTS} {
+	# 접근 로그 — 응답이 클라이언트까지 갔는지 여기서만 보인다(gateway 는 /healthz 를 안 남긴다). gateway 의 safe 형식에
+	# 클라이언트 IP 를 더한 것만 남긴다: 헤더·쿼리스트링(검색어·좌표)은 지운다(에러 줄은 맨 위 log default). 로그 90일(인프라 결정 Q3=A)을 시간으로 건다 —
+	# docker 로그(20MB×5)는 크기로만 잘려 지금 트래픽(하루 0.1~1MB)에선 90일을 넘긴다. 롤은 크기로만 일어나고 오래된 파일 지우기는
+	# 롤할 때와 파일을 처음 열 때(컨테이너 시작)만 돈다: 1MiB 면 하루 0.1MB 이상에서 10일 안에 롤 → 보관 70일 → 다음 롤(≤10일)에 삭제 = 최악 90일.
+	# 보기: docker compose exec caddy tail /data/access.log
+	log {
+		output file /data/access.log {
+			roll_size 1MiB
+			roll_keep 100
+			roll_keep_for 1680h
+		}
+		format filter {
+			request>headers delete
+			request>tls delete
+			resp_headers delete
+			request>uri regexp \?.*$ ""
+		}
+	}
 	reverse_proxy gateway:8080 {
 		# 일정 생성은 시한을 꺼도 620s 안에 끝난다(gateway 설정과 같은 값).
 		transport http {
@@ -40,4 +69,30 @@
 	root * /srv/img
 	header Cache-Control "public, max-age=86400"
 	file_server
+}
+
+# 회사 소개(정적 한 장, deploy/vm/site). 이름은 .env 를 거치지 않는다 — 리허설 이름을 따로 둘 일이 없다.
+# 접근 로그는 두지 않는다 — 웹·썸네일 블록과 같다(클라이언트 IP 는 API 접근 로그 한 곳에만). 에러 줄은 맨 위 log default.
+# 스크립트·외부 로드가 없는 페이지라 CSP 를 그만큼 좁힌다(인라인 <style>·data: 파비콘만) — 페이지에 그런 것을 넣으면 여기도 연다.
+# HSTS 에 includeSubDomains 를 붙이지 않는다 — 하위 이름(api·app·img …)의 HTTPS 여부를 이 블록이 정하지 않는다.
+# 인증서는 이름마다 따로 받는다 — 이 두 이름의 발급이 실패해도 다른 블록의 인증서·서빙은 그대로다(뒤에서 다시 시도한다).
+trippilot.co.kr {
+	root * /srv/site
+	# 이미지를 data: 로 품은 한 장 — base64 이미지라 많이 안 준다(실측 120KB → zstd 90KB · gzip 105KB). 웹 블록과 같은 줄.
+	encode zstd gzip
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		X-Content-Type-Options nosniff
+		Referrer-Policy strict-origin-when-cross-origin
+		Content-Security-Policy "default-src 'none'; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
+		Cache-Control no-cache
+	}
+	# 숨김 파일(.git·.env 등)은 어느 깊이든 404. file_server 는 심볼릭 링크를 루트 밖까지 따라간다 — 링크는 반영 스크립트가 막는다.
+	file_server {
+		hide .*
+	}
+}
+
+www.trippilot.co.kr {
+	redir https://trippilot.co.kr{uri} permanent
 }

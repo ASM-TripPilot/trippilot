@@ -61,6 +61,13 @@ function tripLength(draft: TripDraft): number {
  */
 export const MAX_TRIP_NIGHTS = 30;
 
+/**
+ * 한 여행의 목적지 수 상한(2026-12-14 사용자 결정). 서버가 생성·수정 둘 다 `destinations` 11곳 이상을
+ * 400 VALIDATION_ERROR(`fields[0].field = destinations`)로 막는다(backend #2146 `TripDtos.kt` `DESTINATIONS_MAX`).
+ * 생성물의 `@maxItems` 주석은 값이 아니라서 여기 한 곳에 둔다 — 서버 값이 바뀌면 이 줄만 바꾼다.
+ */
+export const MAX_TRIP_DESTINATIONS = 10;
+
 export function nightsSum(destinations: TripDestination[]): number {
   return destinations.reduce((total, one) => total + one.nights, 0);
 }

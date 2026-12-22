@@ -4,6 +4,7 @@ import {
   isGenerationDailyLimit,
   isRateLimited,
   isShareCardDailyLimit,
+  isTripCreateDailyLimit,
   retryAfterSeconds,
 } from './isRateLimited';
 
@@ -146,5 +147,34 @@ describe('공유 카드 일일 한도는 429 + SHARE_CARD_DAILY_LIMIT 일 때만
     expect(
       isGenerationDailyLimit(httpError(429, {}, body('SHARE_CARD_DAILY_LIMIT')))
     ).toBe(false);
+  });
+});
+
+// backend #2145 — 여행 생성 POST 의 하루 상한. 같은 429 라도 코드가 다르거나 바디가 JSON 이 아니면(게이트웨이 HTML) 아니다.
+describe('여행 생성 일일 한도는 429 + TRIP_CREATE_DAILY_LIMIT 일 때만 (#2145)', () => {
+  const body = (code?: string) => ({ error: code ? { code } : {} });
+
+  it('429 + TRIP_CREATE_DAILY_LIMIT 은 true 다 (긍정 앵커)', () => {
+    expect(
+      isTripCreateDailyLimit(
+        httpError(429, {}, body('TRIP_CREATE_DAILY_LIMIT'))
+      )
+    ).toBe(true);
+  });
+
+  it('429 + 다른 코드·코드 없음·HTML 바디, 429 아닌 상태는 false 다', () => {
+    expect(
+      isTripCreateDailyLimit(httpError(429, {}, body('RATE_LIMITED')))
+    ).toBe(false);
+    expect(isTripCreateDailyLimit(httpError(429, {}, body()))).toBe(false);
+    expect(isTripCreateDailyLimit(httpError(429, {}, '<html>429</html>'))).toBe(
+      false
+    );
+    expect(
+      isTripCreateDailyLimit(
+        httpError(400, {}, body('TRIP_CREATE_DAILY_LIMIT'))
+      )
+    ).toBe(false);
+    expect(isTripCreateDailyLimit(new Error('boom'))).toBe(false);
   });
 });

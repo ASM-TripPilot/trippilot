@@ -15,7 +15,8 @@ export interface CuratedStayRowProps {
   /** 저장 요청이 진행 중인 카드의 stayId — 그 하트만 잠근다. */
   pendingStayId?: string | null;
   onPressCard: (stay: CuratedStay) => void;
-  onToggleSave: (stay: CuratedStay) => void;
+  /** 생략하면 하트 없이 카드만. */
+  onToggleSave?: (stay: CuratedStay) => void;
   testID?: string;
   /** 좌우 여백·번짐은 배치마다 달라 소비처가 준다(카드 사이 간격 `gap-md` 는 줄이 고정). */
   className?: string;
@@ -47,7 +48,7 @@ export function CuratedStayRow({
           saved={isSaved(stay)}
           pending={pendingStayId === stay.stayId}
           onPress={() => onPressCard(stay)}
-          onToggleSave={() => onToggleSave(stay)}
+          onToggleSave={onToggleSave && (() => onToggleSave(stay))}
         />
       ))}
     </ScrollView>

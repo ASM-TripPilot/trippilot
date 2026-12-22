@@ -44,3 +44,14 @@ export function isShareCardDailyLimit(error: unknown): boolean {
     { error?: { code?: unknown } } | null | undefined;
   return data?.error?.code === 'SHARE_CARD_DAILY_LIMIT';
 }
+
+/**
+ * 여행 생성 POST 의 하루 상한 = 429 + `error.code === 'TRIP_CREATE_DAILY_LIMIT'`(backend #2145). 같은 429 인
+ * `RATE_LIMITED`·코드 없음·바디 파싱 불가(게이트웨이 HTML 429 등)는 false — 재시도로 풀리는 일반 실패로 떨어진다.
+ */
+export function isTripCreateDailyLimit(error: unknown): boolean {
+  if (!isRateLimited(error) || !isAxiosError(error)) return false;
+  const data = error.response?.data as
+    { error?: { code?: unknown } } | null | undefined;
+  return data?.error?.code === 'TRIP_CREATE_DAILY_LIMIT';
+}
