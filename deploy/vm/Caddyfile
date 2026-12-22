@@ -49,18 +49,18 @@
 	root * /srv/web
 	# CloudFront 가 Compress=true 였다(11-27 확인) — 번들이 수 MB 라 압축이 없으면 첫 로딩이 몇 배 느리다. API 는 운영 nginx 도 압축 안 함.
 	encode zstd gzip
-	# 숨김 파일(.git·.env 등)은 어느 깊이든 404 — 아래 file_server 둘 다(썸네일·회사 소개 블록과 같다). 있는 숨김 파일은 index.html 로 대체하지 않고 404.
 	@hashed path /_expo/* /assets/*
 	handle @hashed {
 		@exists file
 		header @exists Cache-Control "public, max-age=31536000, immutable"
-		file_server {
-			hide .*
-		}
+		# 해시 자산은 숨김 경로도 그대로 준다 — 번들이 /assets/node_modules/.pnpm/… 의 아이콘을 부른다. hide 를 걸면 그 파일이
+		# 404 가 되는데, 파일은 있으니 위 @exists 가 참이라 404 에 1년 immutable 이 붙는다.
+		file_server
 	}
 	handle {
 		# CloudFront 가 403/404 를 index.html 로 돌려주던 것과 같다.
 		try_files {path} /index.html
+		# 그 밖의 숨김 파일(.git·.env 등)은 어느 깊이든 404 — 썸네일·회사 소개 블록과 같다. 있는 숨김 파일은 index.html 로 대체하지 않고 404.
 		file_server {
 			hide .*
 		}
