@@ -10,7 +10,8 @@
 			request>remote_port delete
 			request>client_ip delete
 			request>headers delete
-			request>uri regexp \?.*$ ""
+			# 아래 API 접근 로그와 같은 uri 필터(푸시 토큰·쿼리스트링).
+			request>uri regexp ^(/api/v1/me/push-tokens/)[^?]*|\?.*$ $1
 		}
 	}
 }
@@ -31,7 +32,10 @@
 			request>headers delete
 			request>tls delete
 			resp_headers delete
-			request>uri regexp \?.*$ ""
+			# 쿼리스트링을 지우고, 푸시 토큰 해제(DELETE /api/v1/me/push-tokens/{token})는 경로에 실린 토큰 자리를 비운다 — 처리방침 1.2
+			# "요청 내용은 남기지 않음". 경로 변수 중 개인 식별값은 이것뿐이다(나머지는 UUID·날짜·enum·숙소 ID). caddy 2.10 은 한 필드에
+			# regexp 하나라 둘을 한 식으로 쓴다: 앞 갈래는 $1(접두)만 남기고, 쿼리 갈래는 $1 이 비어 지워진다.
+			request>uri regexp ^(/api/v1/me/push-tokens/)[^?]*|\?.*$ $1
 		}
 	}
 	reverse_proxy gateway:8080 {
