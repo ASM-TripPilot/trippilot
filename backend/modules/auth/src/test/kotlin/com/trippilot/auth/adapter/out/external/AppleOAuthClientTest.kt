@@ -117,14 +117,16 @@ class AppleOAuthClientTest : StringSpec({
         val client = appleClient(fetches = fetches)
         val stranger = RSAKeyGenerator(2048).generate()
 
-        repeat(50) { i ->
-            // 401(키 없음) 또는 503(재조회 상한) — 어느 쪽이든 프로필은 안 나온다.
+        val outcomes = (0 until 50).map { i ->
             shouldThrow<RuntimeException> {
                 client.fetchProfileByAccessToken(appleIdToken(key = RSAKey.Builder(stranger).keyID("unknown-$i").build()))
-            }
+            }::class
         }
 
         fetches.get() shouldBeLessThanOrEqual 2
+        // 재조회해 봤는데 없으면 401(BadJwtException — 서명 위조와 같은 갈래), 상한에 막혀 확인을 못 했으면 503 이다.
+        // 상한 걸린 요청이 500·401 로 새지 않는다.
+        outcomes.toSet() shouldBe setOf(BadJwtException::class, UpstreamUnavailable::class)
         client.fetchProfileByAccessToken(appleIdToken()).providerSub shouldBe APPLE_SUB
     }
 

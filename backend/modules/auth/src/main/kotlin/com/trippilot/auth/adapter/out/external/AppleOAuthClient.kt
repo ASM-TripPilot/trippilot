@@ -73,8 +73,9 @@ class AppleOAuthClient(
      * `.cache(Cache)` 를 물려도 모르는 kid 는 그 캐시를 비우고 다시 부른다. 그래서 예전에는 새 난수 `kid` 를 단 토큰마다
      * Apple 에 GET 이 한 번씩 나갔다(무인증 엔드포인트라 요청 수가 곧 아웃바운드 수 — 게이트웨이 상한은 IP 당 10r/s).
      *
-     * ponytail: 상한에 막힌 요청은 503 이다(재시도로 풀린다). Apple 이 키를 막 바꾼 30초 안에 이런 요청이 겹치면
-     * 새 키를 단 정상 사용자도 503 을 한 번 맞는다. 창을 줄이려면 `rateLimited(ms)`.
+     * ponytail: 상한에 막힌 요청은 503 이다. Apple 이 키를 막 바꿨는데 그 직전에 모르는 kid 몇 개가 상한을 써 버렸으면, 새 키를
+     * 단 정상 사용자도 창이 풀릴 때까지 **최대 30초 동안 매 시도 503** 이다(검수 실측: 0.5초 간격 59번 실패 뒤 성공).
+     * 키 교체는 드물어 이 창을 받아들인다. 줄이려면 `rateLimited(ms)` 로 창을 좁힌다.
      */
     private val decoder: JwtDecoder by lazy { buildDecoder() }
 
