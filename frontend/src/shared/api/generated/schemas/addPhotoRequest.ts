@@ -21,8 +21,9 @@ export interface AddPhotoRequest {
    */
   deviceId: string;
   takenAt?: string | null;
-  /** 위치 동의가 없으면 **저장되지 않는다**(INV-U5-04). 보내는 것 자체는 오류가 아니다. */
+  /** 위치 동의가 없으면 **저장되지 않는다**(INV-U5-04). 보내는 것 자체는 오류가 아니다. 위도·경도 중 하나만 오거나, 범위 밖(위도 ±90 · 경도 ±180)이거나, 문자열 `"NaN"`·`"Infinity"` 로 오면 **거부하지 않고 좌표만 버린다**(201) — 사진 등록이 좌표 때문에 막히지 않는다. 따옴표 없는 `NaN` 은 JSON 이 아니라 본문 해석 오류(400)다. */
   exifLat?: number | null;
+  /** `exifLat` 과 짝으로만 저장된다 — 저장·버림 규칙이 같다. */
   exifLng?: number | null;
   /** 생략하면 맨 뒤에 붙는다. */
   sortOrder?: number | null;
