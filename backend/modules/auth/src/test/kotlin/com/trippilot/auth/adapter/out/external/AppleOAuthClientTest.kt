@@ -15,6 +15,7 @@ import com.trippilot.core.error.ProviderNotSupported
 import com.trippilot.core.error.UpstreamUnavailable
 import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.core.spec.style.StringSpec
+import io.kotest.matchers.ints.shouldBeGreaterThanOrEqual
 import io.kotest.matchers.ints.shouldBeLessThanOrEqual
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.string.shouldNotContain
@@ -127,6 +128,8 @@ class AppleOAuthClientTest : StringSpec({
         // 재조회해 봤는데 없으면 401(BadJwtException — 서명 위조와 같은 갈래), 상한에 막혀 확인을 못 했으면 503 이다.
         // 상한 걸린 요청이 500·401 로 새지 않는다.
         outcomes.toSet() shouldBe setOf(BadJwtException::class, UpstreamUnavailable::class)
+        // 집합만 보면 상한 걸린 요청 일부가 401 로 새도 503 이 한 번이면 통과한다 — 조회 못 한 요청은 전부 503 이어야 한다.
+        outcomes.count { it == UpstreamUnavailable::class } shouldBeGreaterThanOrEqual 50 - fetches.get()
         client.fetchProfileByAccessToken(appleIdToken()).providerSub shouldBe APPLE_SUB
     }
 
