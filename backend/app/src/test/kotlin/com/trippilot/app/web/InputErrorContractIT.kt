@@ -263,10 +263,12 @@ class InputErrorContractIT : AbstractPostgresIntegrationTest() {
         val trip = jdk("GET", "/api/v1/trips/%20", token)
         val kind = jdk("PATCH", "/api/v1/me/notification-settings/%20", token, "application/json", "{}")
 
-        trip.first shouldBe 400
-        trip.second["error"]["fields"][0]["field"].asText() shouldBe "tripId"
-        kind.first shouldBe 400
-        kind.second["error"]["fields"][0]["field"].asText() shouldBe "kind"
+        for ((res, field) in listOf(trip to "tripId", kind to "kind")) withClue(field) {
+            res.first shouldBe 400
+            res.second["error"]["code"].asText() shouldBe "VALIDATION_ERROR"
+            res.second["error"]["fields"][0]["field"].asText() shouldBe field
+            res.second["error"]["traceId"].asText().shouldNotBeBlank()
+        }
     }
 
     /** 실측(수정 전): 메서드와 상관없이 `MultipartException`("Failed to parse multipart servlet request")으로 500 이었다. */

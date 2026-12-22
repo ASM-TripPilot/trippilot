@@ -19,6 +19,7 @@ import org.springframework.http.HttpMethod
 import org.springframework.http.HttpStatus
 import org.springframework.http.MediaType
 import org.junit.jupiter.api.Test
+import org.apache.tomcat.util.http.InvalidParameterException
 import org.slf4j.LoggerFactory
 import org.slf4j.MDC
 import org.springframework.core.MethodParameter
@@ -257,6 +258,19 @@ class GlobalExceptionHandlerTest {
 
         handler.handleMissingPathVariable(MissingPathVariableException("tripId", param, false))!!.statusCode.value() shouldBe 500
         handler.handleMissingPathVariable(MissingPathVariableException("tripId", param, true))!!.statusCode.value() shouldBe 400
+    }
+
+    @Test
+    fun `공백 경로변수와 해석 못 한 질의는 400 이고 ERROR 로그를 남기지 않는다 — 원문도 싣지 않는다`() {
+        val param = MethodParameter(String::class.java.getMethod("charAt", Int::class.javaPrimitiveType), 0)
+        val (path, pathLogs) = captured { handler.handleMissingPathVariable(MissingPathVariableException("tripId", param, true))!! }
+        val (query, queryLogs) = captured { handler.handleInvalidParameter(InvalidParameterException("Invalid chunk with a value of [=secret] ignored")) }
+
+        path.statusCode.value() shouldBe 400
+        query.statusCode.value() shouldBe 400
+        query.body!!.error.code shouldBe "VALIDATION_ERROR"
+        (pathLogs + queryLogs).filter { it.level == Level.ERROR }.shouldBeEmpty()
+        (queryLogs.map { it.formattedMessage } + query.body!!.error.message).forEach { it shouldNotContain "secret" }
     }
 
     private fun <T> captured(block: () -> T): Pair<T, List<ILoggingEvent>> {
