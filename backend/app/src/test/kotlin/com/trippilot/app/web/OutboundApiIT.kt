@@ -61,6 +61,17 @@ class OutboundApiIT : AbstractPostgresIntegrationTest() {
      * 인증 선택 — 브라우저·커스텀탭이 여는 경로라 Authorization 을 못 싣는다.
      * 익명이어도 302 는 나가고, 클릭은 계정 없이(null) 남는다.
      */
+    /** 파기된 계정의 토큰이 아직 살아 있으면 계정 FK 에 걸린다 — 행째 잃지 않고 익명으로 남긴다(click_id = 수수료 귀속 키). */
+    @Test
+    fun `없는 계정의 유효 토큰도 302 이고 클릭은 익명으로 남는다`() {
+        val before = clicks.findAll().count { it.accountId == null }
+        val ghost = accessTokenIssuer.issue(UUID.randomUUID().toString()).value
+
+        get("/api/v1/stays/STUB:jeju-001/outbound?adults=2", ghost).statusCode.value() shouldBe 302
+
+        clicks.findAll().count { it.accountId == null } shouldBe before + 1
+    }
+
     @Test
     fun `무토큰도 302 — 익명 클릭이 남는다`() {
         val before = clicks.findAll().count { it.accountId == null }
