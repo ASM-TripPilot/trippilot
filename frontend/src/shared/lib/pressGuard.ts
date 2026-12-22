@@ -10,7 +10,7 @@ import { useState } from 'react';
  * 타이머로 닫지 않고 `Date.now()` 비교로 판정한다(페이지 테스트가 `Date.now`를 멈춘다).
  */
 
-const WINDOW_MS = 400;
+export const WINDOW_MS = 400;
 // 끝 이벤트가 안 오는 길(전환 중 unmount 등)의 안전장치. 짧으면 JS 가 막힌 사이 [시작, 탭, 끝] 줄의 탭이 "상한 지남"으로 뚫린다.
 const TRANSITION_CAP_MS = 2000;
 

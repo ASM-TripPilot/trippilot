@@ -1,6 +1,7 @@
 // 웹 E2E 의 로컬 백엔드 손잡이 — localhost:8080(bootRun fake 모드)과 로컬 DB(trippilot-db 컨테이너)만 만진다.
 // 로그인은 Maestro 러너(e2e/run.mjs)와 같은 길이다: 앱에 우회 경로를 두지 않고, DB 에 새 계정과 refresh_session 을 심어
 // /auth/token/refresh 로 진짜 토큰을 받는다. 테스트마다 새 계정이라 하루 생성 한도(20)·AI 한도가 다음 테스트로 새지 않는다.
+// 만든 계정은 실행이 끝나면 지운다(deleteCreatedAccounts) — 로컬 DB 에 테스트 계정·여행이 쌓이지 않게.
 import { execFileSync } from 'node:child_process';
 import { createHash, randomBytes } from 'node:crypto';
 
@@ -48,11 +49,16 @@ export interface Tokens {
   refreshToken: string;
 }
 
+const created: string[] = [];
+
 /** 약관 동의·닉네임·온보딩까지 마친 새 계정과 그 토큰. */
-export async function newAccount(): Promise<Tokens> {
+export async function newAccount(): Promise<
+  Tokens & { accountId: string }
+> {
   const accountId = sql(
     `INSERT INTO app.account (age_method, age_confirmed_at, verified_at) VALUES ('SELF_DECLARED', now(), now()) RETURNING account_id`
   ).split('\n')[0];
+  created.push(accountId);
   const raw = randomBytes(32).toString('base64url');
   const hash = createHash('sha256').update(raw).digest('hex');
   sql(
@@ -85,7 +91,23 @@ export async function newAccount(): Promise<Tokens> {
     nickname: `e2e${randomBytes(3).toString('hex')}`,
   });
   await call('POST', '/onboarding/complete', t);
-  return tokens;
+  return { ...tokens, accountId };
+}
+
+/** 이 계정의 여행 수(지운 것 포함 — 하루 상한이 세는 것과 같은 행). */
+export const tripCount = (accountId: string): number =>
+  Number(sql(`SELECT count(*) FROM app.trip WHERE account_id = '${accountId}'`));
+
+/**
+ * 이번 실행이 만든 계정을 지운다. 여행·세션·알림 등은 계정 FK 의 CASCADE 로 같이 지워진다. 동의 기록과 위치 법정 로그는 FK 가 없는
+ * append-only 표라(앱 역할엔 DELETE 가 없다) 로컬 슈퍼유저로 따로 지운다. 하루 생성 상한은 지운 여행도 세므로 여행이 아니라 계정째다.
+ */
+export function deleteCreatedAccounts(): void {
+  if (!created.length) return;
+  const ids = created.splice(0).map((id) => `'${id}'`).join(',');
+  sql(
+    `DELETE FROM app.consent_record WHERE account_id IN (${ids}); DELETE FROM app.location_legal_log WHERE account_id IN (${ids}); DELETE FROM app.account WHERE account_id IN (${ids})`
+  );
 }
 
 /** 하루 생성 상한까지 여행을 API 로 채운다(지운 여행도 세는 서버 규칙이라 만들기만 하면 된다). */

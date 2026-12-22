@@ -20,6 +20,8 @@ export default defineConfig({
     timezoneId: 'Asia/Seoul',
     trace: 'retain-on-failure',
     screenshot: 'only-on-failure',
+    // 운영 요청 0 그물의 일부 — 워커가 가로챈 요청은 context.route 가 보지 못한다.
+    serviceWorkers: 'block',
   },
   webServer: {
     command: `pnpm exec expo start --web --port ${WEB_PORT}`,
