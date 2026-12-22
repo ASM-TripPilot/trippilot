@@ -62,6 +62,10 @@ class VisitRecordService(
         if (current.size >= MAX_PHOTOS_PER_VISIT) {
             throw ValidationFailed(listOf(FieldError("photos", "한 방문에 사진은 최대 ${MAX_PHOTOS_PER_VISIT}장까지 붙일 수 있습니다")))
         }
+        val gpsOptIn = locationConsents.hasGpsRecordingOptIn(accountId)
+        // 동의가 있으면 좌표를 보관하므로 그때만 모양을 본다 — 동의가 없으면 버릴 값이라 거부하지 않는다(INV-U5-04).
+        // 여기서 거르지 않으면 도메인 `require` 가 IllegalArgumentException 으로 터져 500 이었다(퍼징 2026-12-23).
+        if (gpsOptIn) coordinateErrors(command.exifLat, command.exifLng).takeIf { it.isNotEmpty() }?.let { throw ValidationFailed(it) }
         val attached = VisitPhotoMeta.attach(
             visitCheckId = visitCheckId,
             localAssetId = command.localAssetId,
@@ -70,7 +74,7 @@ class VisitRecordService(
             exifLat = command.exifLat,
             exifLng = command.exifLng,
             sortOrder = command.sortOrder ?: nextSortOrder(visitCheckId),
-            gpsRecordingOptIn = locationConsents.hasGpsRecordingOptIn(accountId),
+            gpsRecordingOptIn = gpsOptIn,
         )
         val saved = photos.insertIfAbsent(attached)
         // 경합에서 졌다 — 먼저 들어간 사진을 돌려주고, 이번 요청이 보관하지 않은 좌표의 수집 기록은 남기지 않는다.
@@ -85,6 +89,13 @@ class VisitRecordService(
             legalLogs.recordCollection(accountId, LocationCollectionSource.PHOTO_EXIF, saved.visitPhotoMetaId)
         }
         return saved
+    }
+
+    /** [VisitPhotoMeta] 의 좌표 `require` 와 같은 판정을 필드 오류로 — 앱은 그 필드 옆에 문구를 띄운다. */
+    private fun coordinateErrors(lat: Double?, lng: Double?): List<FieldError> = buildList {
+        if ((lat == null) != (lng == null)) add(FieldError(if (lat == null) "exifLat" else "exifLng", "좌표는 위도·경도가 함께 있어야 합니다."))
+        if (lat != null && lat !in -90.0..90.0) add(FieldError("exifLat", "위도 범위를 벗어났습니다."))
+        if (lng != null && lng !in -180.0..180.0) add(FieldError("exifLng", "경도 범위를 벗어났습니다."))
     }
 
     /**

@@ -173,6 +173,30 @@ class VisitRecordServiceTest : StringSpec({
         saved.exifLng shouldBe 126.57
     }
 
+    "동의가 있는데 좌표가 반쪽이거나 범위 밖이면 400 이고 그 필드를 알린다 — 500 이 아니다" {
+        val f = fixture(gpsOptIn = true)
+        fun fieldsOf(lat: Double?, lng: Double?) =
+            shouldThrow<ValidationFailed> { f.svc.addPhoto(acc, tripId, f.visitCheckId, photo(lat = lat, lng = lng)) }.fieldErrors.map { it.field }
+
+        fieldsOf(37.5, null) shouldBe listOf("exifLng")
+        fieldsOf(null, 126.9) shouldBe listOf("exifLat")
+        fieldsOf(90.1, 126.9) shouldBe listOf("exifLat")
+        fieldsOf(37.5, -180.1) shouldBe listOf("exifLng")
+        f.svc.listPhotos(acc, tripId, f.visitCheckId).shouldBeEmpty()
+        // 경계값과 좌표 없는 사진은 그대로 받는다.
+        f.svc.addPhoto(acc, tripId, f.visitCheckId, photo("edge", lat = 90.0, lng = -180.0)).exifLat shouldBe 90.0
+        f.svc.addPhoto(acc, tripId, f.visitCheckId, photo("no-exif", lat = null, lng = null)).exifLat.shouldBeNull()
+    }
+
+    "동의가 없으면 반쪽 좌표도 거부하지 않고 버린다 — 저장하지 않을 값이다" {
+        val f = fixture(gpsOptIn = false)
+
+        val saved = f.svc.addPhoto(acc, tripId, f.visitCheckId, photo(lat = 37.5, lng = null))
+
+        saved.exifLat.shouldBeNull()
+        saved.exifLng.shouldBeNull()
+    }
+
     // ── 정렬 ───────────────────────────────────────────────────────────
     "정렬 순서를 주지 않으면 맨 뒤에 붙는다" {
         val f = fixture()
