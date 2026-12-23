@@ -934,7 +934,9 @@ describe('화면 동작 — 포맷·사진 없음·통계·편집 한도·저장
 
     fireEvent.press(screen.getByTestId('reflection-share-export'));
     await waitFor(() =>
-      expect(screen.queryByTestId('reflection-share-result')).toBeNull()
+      expect(
+        screen.queryByTestId('reflection-share-result')
+      ).not.toBeOnTheScreen()
     );
     expect(mockShare).toHaveBeenCalledTimes(1);
     expect(mockSave).toHaveBeenCalledTimes(1);
@@ -965,7 +967,9 @@ describe('화면 동작 — 포맷·사진 없음·통계·편집 한도·저장
     mockShare.mockResolvedValueOnce({ status: 'shared' });
     fireEvent.press(screen.getByTestId('reflection-share-export'));
     await waitFor(() =>
-      expect(screen.queryByTestId('reflection-share-result')).toBeNull()
+      expect(
+        screen.queryByTestId('reflection-share-result')
+      ).not.toBeOnTheScreen()
     );
     mockShare.mockResolvedValueOnce({ status: 'failed' });
     fireEvent.press(screen.getByTestId('reflection-share-export'));

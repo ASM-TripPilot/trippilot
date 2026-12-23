@@ -1612,7 +1612,9 @@ describe('시각·건너뛰기·메모 정비 — 서울 시계(기기 LA)', () 
       expect(body.expectedUpdatedAt).toBe('2026-08-20T06:01:00.000Z');
 
       await waitFor(() =>
-        expect(screen.queryByTestId('record-trip-visit-time-sheet')).toBeNull()
+        expect(
+          screen.queryByTestId('record-trip-visit-time-sheet')
+        ).not.toBeOnTheScreen()
       );
       await waitFor(() =>
         expect(within(cardOf('v-done')).getByText('13:20')).toBeOnTheScreen()
@@ -1786,7 +1788,9 @@ describe('시각·건너뛰기·메모 정비 — 서울 시계(기기 LA)', () 
       // 실행 ② — 취소.
       fireEvent.press(screen.getByTestId('record-visit-skip-dialog-cancel'));
       await waitFor(() =>
-        expect(screen.queryByTestId('record-visit-skip-dialog')).toBeNull()
+        expect(
+          screen.queryByTestId('record-visit-skip-dialog')
+        ).not.toBeOnTheScreen()
       );
       expect(hits(SKIP_HIT('v-in'))).toBe(0);
 
@@ -1800,7 +1804,9 @@ describe('시각·건너뛰기·메모 정비 — 서울 시계(기기 LA)', () 
 
       await waitFor(() => expect(hits(SKIP_HIT('v-in'))).toBe(1));
       await waitFor(() =>
-        expect(screen.queryByTestId('record-visit-skip-dialog')).toBeNull()
+        expect(
+          screen.queryByTestId('record-visit-skip-dialog')
+        ).not.toBeOnTheScreen()
       );
       expect(
         await screen.findByTestId('record-visit-skipped-label-v-in')
@@ -1906,7 +1912,9 @@ describe('시각·건너뛰기·메모 정비 — 서울 시계(기기 LA)', () 
       ).toBeOnTheScreen();
       fireEvent.press(screen.getByTestId('record-visit-skip-dialog-cancel'));
       await waitFor(() =>
-        expect(screen.queryByTestId('record-visit-skip-dialog')).toBeNull()
+        expect(
+          screen.queryByTestId('record-visit-skip-dialog')
+        ).not.toBeOnTheScreen()
       );
       expect(hits(SKIP_HIT('v-in'))).toBe(1);
     });
@@ -2668,7 +2676,9 @@ describe('계획 행 — 조인·「방문 체크」 도착·조회 실패·오�
       await waitFor(() => expect(posts).toBe(1));
       await waitFor(() => {
         expect(screen.getByTestId(checkId(KEY_P4))).toBeOnTheScreen();
-        expect(screen.queryByTestId('record-trip-visit-card-v-p4')).toBeNull();
+        expect(
+          screen.queryByTestId('record-trip-visit-card-v-p4')
+        ).not.toBeOnTheScreen();
       });
       // record 훅은 롤백 뒤 한 틱 양보(settleRollback)하고 나서 가드를 푼다 — 사람 손가락처럼 한 틱 쉬고
       // 누른다(02c ★4). 이 대기가 없으면 올바른 구현에서도 두 번째 press 가 가드에 걸릴 수 있다.
@@ -3963,7 +3973,7 @@ describe('방문 카드 사진 — `+` 로 붙이고 이 기기 사진은 썸네
         await screen.findByTestId('record-photo-thumb-image-ph-gone')
       ).toBeOnTheScreen();
       await waitFor(() =>
-        expect(screen.queryByTestId(SETTINGS_1803)).toBeNull()
+        expect(screen.queryByTestId(SETTINGS_1803)).not.toBeOnTheScreen()
       );
       expect(uriCalls('asset-3')).toBe(2);
       expect(uriCalls('asset-1')).toBe(1);

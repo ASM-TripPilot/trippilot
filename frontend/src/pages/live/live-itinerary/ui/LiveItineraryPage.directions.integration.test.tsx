@@ -149,7 +149,7 @@ describe('i01 허브 · 슬롯별 길찾기 (TRIP-1189)', () => {
     await waitFor(() => {
       expect(screen.getByTestId(dirId('p2'))).toHaveTextContent('길찾기');
       expect(screen.getByTestId(dirId('p3'))).toHaveTextContent('길찾기');
-      expect(screen.queryByTestId(dirId('p1'))).toBeNull();
+      expect(screen.queryByTestId(dirId('p1'))).not.toBeOnTheScreen();
     });
   });
 

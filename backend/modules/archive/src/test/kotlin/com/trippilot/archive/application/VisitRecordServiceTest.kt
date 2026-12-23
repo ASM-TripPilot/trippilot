@@ -1,5 +1,9 @@
 package com.trippilot.archive.application
 
+import ch.qos.logback.classic.Level
+import ch.qos.logback.classic.Logger
+import ch.qos.logback.classic.spi.ILoggingEvent
+import ch.qos.logback.core.read.ListAppender
 import com.trippilot.archive.domain.CheckSource
 import com.trippilot.archive.domain.VisitCheck
 import com.trippilot.archive.domain.VisitCheckRepository
@@ -17,10 +21,14 @@ import com.trippilot.core.error.ValidationFailed
 import com.trippilot.trip.api.TripFacade
 import com.trippilot.trip.api.TripPeriod
 import io.kotest.assertions.throwables.shouldThrow
+import io.kotest.assertions.withClue
 import io.kotest.core.spec.style.StringSpec
 import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.nulls.shouldBeNull
 import io.kotest.matchers.shouldBe
+import io.kotest.matchers.string.shouldContain
+import io.kotest.matchers.string.shouldNotContain
+import org.slf4j.LoggerFactory
 import java.time.Clock
 import java.time.Instant
 import java.time.LocalDate
@@ -171,6 +179,47 @@ class VisitRecordServiceTest : StringSpec({
 
         saved.exifLat shouldBe 33.45
         saved.exifLng shouldBe 126.57
+    }
+
+    "좌표 모양이 틀리면 동의가 있어도 좌표만 버리고 사진은 받는다 — WARN 에는 필드 이름만, 값은 없다" {
+        val f = fixture(gpsOptIn = true)
+        fun addAndListen(id: String, lat: Double?, lng: Double?): Pair<VisitPhotoMeta, List<String>> {
+            val appender = ListAppender<ILoggingEvent>().apply { start() }
+            val logger = LoggerFactory.getLogger(VisitRecordService::class.java) as Logger
+            logger.addAppender(appender)
+            try {
+                return f.svc.addPhoto(acc, tripId, f.visitCheckId, photo(id, lat = lat, lng = lng)) to
+                    appender.list.filter { it.level == Level.WARN }.map { it.formattedMessage }
+            } finally {
+                logger.detachAppender(appender)
+            }
+        }
+
+        for ((case, expectedField) in listOf(Triple("half-lng", 37.512345, null) to "exifLng", Triple("half-lat", null, 126.987654) to "exifLat",
+            Triple("lat-range", 90.1, 126.987654) to "exifLat", Triple("lng-range", 37.512345, -180.1) to "exifLng", Triple("nan", Double.NaN, 126.987654) to "exifLat")) {
+            val (id, lat, lng) = case
+            val (saved, warns) = addAndListen(id, lat, lng)
+            withClue(id) {
+                saved.exifLat.shouldBeNull()
+                saved.exifLng.shouldBeNull()
+                warns.single() shouldContain expectedField
+                listOfNotNull(lat, lng).forEach { warns.single() shouldNotContain it.toString() }
+            }
+        }
+        f.svc.listPhotos(acc, tripId, f.visitCheckId).size shouldBe 5
+        f.legalLogs.collected.shouldBeEmpty() // 보관하지 않은 좌표의 수집 기록은 없다
+        // 경계값과 좌표 없는 사진은 그대로 받고 WARN 이 없다.
+        addAndListen("edge", 90.0, -180.0).let { (saved, warns) -> saved.exifLat shouldBe 90.0; warns.shouldBeEmpty() }
+        addAndListen("no-exif", null, null).let { (saved, warns) -> saved.exifLat.shouldBeNull(); warns.shouldBeEmpty() }
+    }
+
+    "동의가 없으면 반쪽 좌표도 거부하지 않고 버린다 — 저장하지 않을 값이다" {
+        val f = fixture(gpsOptIn = false)
+
+        val saved = f.svc.addPhoto(acc, tripId, f.visitCheckId, photo(lat = 37.5, lng = null))
+
+        saved.exifLat.shouldBeNull()
+        saved.exifLng.shouldBeNull()
     }
 
     // ── 정렬 ───────────────────────────────────────────────────────────

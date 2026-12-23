@@ -80,10 +80,14 @@ class OutboundService(
     ) {
         // 출처는 모양이 맞을 때만 남긴다(V2.96) — 틀려도 400 이 아니다: 화면 이름 오타가 예약 버튼을 죽이면 안 된다.
         val src = source?.trim()?.lowercase()?.takeIf { SOURCE.matches(it) }
+        // DB CHECK(V2.59)에 걸릴 값만 비우고 행은 남긴다 — click_id 는 OTA 에 trip_sub1 로 나가는 수수료 귀속 키라, 행째 잃으면
+        // 전환이 붙을 곳이 없다(퍼징 2026-12-23: adults=0 이 302 인데 행 0). 비우는 값은 URL 빌더도 싣지 않는 값이다.
+        val ordered = query.checkIn == null || query.checkOut == null || query.checkOut > query.checkIn
+        val kept = OutboundQuery(query.checkIn.takeIf { ordered }, query.checkOut.takeIf { ordered }, query.adults?.takeIf { it > 0 })
         // 기록 실패가 이동을 막지 않는다 — 막으면 사용자에겐 "예약 버튼이 안 눌리는" 장애다.
         // 침묵도 아니다(INV-4): 에러 로그가 남고, 클릭 한 건 유실은 이동 실패보다 싸다.
         runCatching {
-            clicks.record(OutboundClick(clickId, accountId, stayId, link.vendor, query, clock.instant(), src))
+            clicks.record(OutboundClick(clickId, accountId, stayId, link.vendor, kept, clock.instant(), src))
         }.onFailure { log.error("아웃바운드 클릭 기록 실패 — 이동은 계속한다. stayId={}", stayId, it) }
     }
 

@@ -4,6 +4,7 @@ import com.trippilot.auth.domain.Account
 import com.trippilot.auth.domain.AccountId
 import com.trippilot.auth.domain.AccountStatus
 import com.trippilot.auth.domain.AgeMethod
+import com.trippilot.auth.domain.CascadeSummary
 import com.trippilot.auth.domain.DeletionSchedule
 import com.trippilot.auth.domain.RefreshSession
 import com.trippilot.auth.domain.consent.ConsentRecord
@@ -139,6 +140,20 @@ class AccountDeletionServiceTest : StringSpec({
         svc.requestDeletion(id)
 
         shouldThrow<ConflictDetected> { svc.requestDeletion(id) }
+    }
+
+    "계정은 ACTIVE 인데 활성 예약이 남아 있으면(데이터 어긋남) 409 이고 계정을 건드리지 않는다" {
+        val (svc, accounts, rest) = fixture()
+        val (schedules, sessions, _) = rest
+        val id = activeAccount(accounts)
+        schedules.save(DeletionSchedule.create(id, now, now.plus(AccountDeletionService.GRACE_PERIOD), CascadeSummary.forAccount()))
+
+        shouldThrow<ConflictDetected> { svc.requestDeletion(id) }
+
+        // 선검사가 없으면 상태가 먼저 바뀌고 두 번째 예약 INSERT 로 간다 — 실 DB 에선 유니크 위반이 그걸 되돌리지만 여기선 막을 것이 없다.
+        accounts.findById(id)!!.status shouldBe AccountStatus.ACTIVE
+        schedules.saved.values.count { it.accountId == id } shouldBe 1
+        sessions.revokedAccount shouldBe null
     }
 
     "철회 — DELETION_PENDING → ACTIVE + 예약 취소 + 이벤트" {

@@ -633,7 +633,9 @@ describe('TRIP-1755 · 알림 설정 조회 실패', () => {
 
     fireEvent.press(screen.getByTestId(RETRY));
 
-    await waitFor(() => expect(screen.queryByTestId(ERROR)).toBeNull());
+    await waitFor(() =>
+      expect(screen.queryByTestId(ERROR)).not.toBeOnTheScreen()
+    );
     await waitFor(() => expect(screen.getByTestId(PUSH_STAY)).toBeChecked());
     expect(screen.getByTestId(PUSH_SLOT_PRE)).not.toBeChecked();
     for (const testID of ALL_TOGGLES) {

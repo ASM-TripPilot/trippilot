@@ -370,7 +370,10 @@ describe('🔴 P2 · AC-5·TRIP-502 — 검색은 서버가 한다(q) — 로드
     // 검색은 서버가 한다 — '해' 안 든 p1 은 사라지고, q 를 실은 새 요청이 나간다(로드된 페이지 한정 아님).
     // 검색어는 300ms 디바운스 뒤 서버로 나간다(TRIP-1348) — 기본 1초 대기는 CI 부하 속에서 모자라(재실행에도 3초에 실패) 8초로 두고 테스트 한도도 함께 늘린다.
     await waitFor(
-      () => expect(screen.queryByTestId('itinerary-place-card-p1')).toBeNull(),
+      () =>
+        expect(
+          screen.queryByTestId('itinerary-place-card-p1')
+        ).not.toBeOnTheScreen(),
       { timeout: 8000 }
     );
     const hits = hitsOf('GET', '/api/v1/places');
@@ -1065,7 +1068,9 @@ describe('TRIP-981 · A — 장소 추가 시트의 "+ 추가" 무반응', () =>
 
     // 딤 탭 닫힘 대리 — 시트의 onClose 를 부른다(없으면 조용히 아무 일도 안 일어난다).
     fireEvent(sheet, 'close');
-    await waitFor(() => expect(screen.queryByTestId(SHEET)).toBeNull());
+    await waitFor(() =>
+      expect(screen.queryByTestId(SHEET)).not.toBeOnTheScreen()
+    );
 
     fireEvent.press(screen.getByTestId('itinerary-place-add-p2'));
     expect(await screen.findByTestId(SHEET)).toBeOnTheScreen();
@@ -1104,7 +1109,9 @@ describe('TRIP-981 · A — 장소 추가 시트의 "+ 추가" 무반응', () =>
 
     fireEvent.press(screen.getByTestId('itinerary-place-category-맛집'));
     await waitFor(() =>
-      expect(screen.queryByTestId('itinerary-place-card-p1')).toBeNull()
+      expect(
+        screen.queryByTestId('itinerary-place-card-p1')
+      ).not.toBeOnTheScreen()
     );
     fireEvent.press(await screen.findByTestId('itinerary-place-add-p5'));
 
@@ -1409,7 +1416,9 @@ describe('TRIP-981 · B — 후보를 여행 목적지로 좁힌다 (region)', (
     const beforeChip = placeHits().length;
     fireEvent.press(screen.getByTestId('itinerary-place-category-카페'));
     await waitFor(() =>
-      expect(screen.queryByTestId('itinerary-place-card-g1')).toBeNull()
+      expect(
+        screen.queryByTestId('itinerary-place-card-g1')
+      ).not.toBeOnTheScreen()
     );
     const chipHits = placeHits()
       .slice(beforeChip)
@@ -2973,7 +2982,9 @@ describe('TRIP-1424 · 장소 추가 결과 안내 — 토스트 · 실패 안�
       fireEvent.changeText(screen.getByTestId('itinerary-place-search'), '해');
       await waitFor(
         () =>
-          expect(screen.queryByTestId('itinerary-place-card-p1')).toBeNull(),
+          expect(
+            screen.queryByTestId('itinerary-place-card-p1')
+          ).not.toBeOnTheScreen(),
         { timeout: 8000 }
       );
       expect(screen.getByTestId(CTA)).toHaveTextContent('1일차에 1곳 담기');
@@ -3431,7 +3442,7 @@ describe('🔴 TRIP-1756 · 일정 조회가 실패한 채 [추가]를 누르면
       expect(hitsOf('GET', ITINERARY_PATH)).toHaveLength(before + 1)
     );
     await waitFor(() =>
-      expect(screen.queryByTestId(ITINERARY_ERROR)).toBeNull()
+      expect(screen.queryByTestId(ITINERARY_ERROR)).not.toBeOnTheScreen()
     );
     await settle();
     fireEvent.press(screen.getByTestId('itinerary-place-add-p1'));

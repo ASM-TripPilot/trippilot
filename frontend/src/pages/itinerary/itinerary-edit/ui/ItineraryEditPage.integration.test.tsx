@@ -1841,7 +1841,9 @@ describe('드래그 실배선', () => {
     }
     async function applySheet(): Promise<void> {
       fireEvent.press(screen.getByTestId(TIME('apply')));
-      await waitFor(() => expect(screen.queryByTestId(SHEET)).toBeNull());
+      await waitFor(() =>
+        expect(screen.queryByTestId(SHEET)).not.toBeOnTheScreen()
+      );
       resetPressGuard(); // 시트를 닫는 누름이 연 연타 창 — 다음 단계의 첫 누름이 삼켜지지 않게
     }
     async function openSecondMore(): Promise<void> {
@@ -2588,7 +2590,9 @@ describe('여행 중 직접 수정(i07)', () => {
       fireEvent.press(screen.getByTestId('itinerary-edit-time-seg-end'));
       fireEvent.press(screen.getByTestId('itinerary-edit-time-wheel-h-15'));
       fireEvent.press(screen.getByTestId('itinerary-edit-time-apply'));
-      await waitFor(() => expect(screen.queryByTestId(SHEET)).toBeNull());
+      await waitFor(() =>
+        expect(screen.queryByTestId(SHEET)).not.toBeOnTheScreen()
+      );
       resetPressGuard(); // 연타 창이 지난 것과 같다(TRIP-1793 D4 — [적용]이 창을 연다)
 
       expect(
@@ -2627,7 +2631,9 @@ describe('여행 중 직접 수정(i07)', () => {
       ).toHaveTextContent('13:00–14:30');
 
       fireEvent(screen.getByTestId(SHEET), 'close');
-      await waitFor(() => expect(screen.queryByTestId(SHEET)).toBeNull());
+      await waitFor(() =>
+        expect(screen.queryByTestId(SHEET)).not.toBeOnTheScreen()
+      );
       await visitsSettled();
       fireEvent.press(screen.getByTestId(SAVE));
       await waitFor(() => expect(putCalls).toBe(1));
@@ -3691,7 +3697,9 @@ describe('시각 조정 시트', () => {
 
   async function applyAndWaitClosed() {
     press('apply');
-    await waitFor(() => expect(screen.queryByTestId(SHEET)).toBeNull());
+    await waitFor(() =>
+      expect(screen.queryByTestId(SHEET)).not.toBeOnTheScreen()
+    );
     // 연타 창(400ms)이 지난 것과 같다 — 시트를 닫는 누름이 창을 연다(TRIP-1793 D4), 사람 손은 저장까지 그보다 느리다.
     resetPressGuard();
   }
@@ -3817,7 +3825,9 @@ describe('시각 조정 시트', () => {
       press('wheel-h-11'); // 11시 — 적용 전이라 드래프트엔 안 들어가야 한다.
       fireEvent(screen.getByTestId(SHEET), 'close');
 
-      await waitFor(() => expect(screen.queryByTestId(SHEET)).toBeNull());
+      await waitFor(() =>
+        expect(screen.queryByTestId(SHEET)).not.toBeOnTheScreen()
+      );
       expect(screen.getByTestId(timeChip('poi-a'))).toHaveTextContent(/10:15/);
       expect(screen.getByTestId(timeChip('poi-a'))).not.toHaveTextContent(
         /11:15/
@@ -3837,7 +3847,9 @@ describe('시각 조정 시트', () => {
       press('wheel-h-11'); // 11시 — 적용 전이라 드래프트엔 안 들어가야 한다.
       press('close');
 
-      await waitFor(() => expect(screen.queryByTestId(SHEET)).toBeNull());
+      await waitFor(() =>
+        expect(screen.queryByTestId(SHEET)).not.toBeOnTheScreen()
+      );
       expect(screen.getByTestId(timeChip('poi-a'))).toHaveTextContent(/10:15/);
       expect(screen.getByTestId(timeChip('poi-a'))).not.toHaveTextContent(
         /11:15/

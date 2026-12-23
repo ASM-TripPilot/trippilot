@@ -560,7 +560,7 @@ describe('실 훅 · 서버 값 ↔ 행·토글 (옛 .l05parity)', () => {
       await waitFor(() =>
         expect(
           screen.queryByTestId('settings-chip-location-consent')
-        ).toBeNull()
+        ).not.toBeOnTheScreen()
       );
       expect(
         screen.getByTestId('settings-nav-location-consent')
@@ -724,7 +724,9 @@ describe('실 훅 · 서버 값 ↔ 행·토글 (옛 .l05parity)', () => {
 
       fireEvent.press(screen.getByTestId(RETRY));
 
-      await waitFor(() => expect(screen.queryByTestId(ERROR)).toBeNull());
+      await waitFor(() =>
+        expect(screen.queryByTestId(ERROR)).not.toBeOnTheScreen()
+      );
       expect(await screen.findByTestId(PENDING)).toBeOnTheScreen();
       expect(screen.getByTestId(CANCEL)).toBeOnTheScreen();
       expect(screen.queryByTestId(DELETE_ROW)).toBeNull();
@@ -771,7 +773,9 @@ describe('실 훅 · 서버 값 ↔ 행·토글 (옛 .l05parity)', () => {
 
       fireEvent.press(screen.getByTestId(RETRY));
 
-      await waitFor(() => expect(screen.queryByTestId(ERROR)).toBeNull());
+      await waitFor(() =>
+        expect(screen.queryByTestId(ERROR)).not.toBeOnTheScreen()
+      );
       expect(await screen.findByTestId(NICKNAME)).toBeOnTheScreen();
       expect(screen.getByText('여행자123')).toBeOnTheScreen();
       expect(hits.profile).toBe(2);

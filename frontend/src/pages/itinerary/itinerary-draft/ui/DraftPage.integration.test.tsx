@@ -356,7 +356,9 @@ describe('2단계 생성 폴링 · 다시 시도 · 폴백 라우팅 · 확정 C
       //          뜬다(두 셸 다 map-sheet-shell-root 라 그건 전환 마커로 못 쓴다 — 오버레이로 가른다).
       await waitFor(
         () =>
-          expect(screen.queryByTestId('generation-progress-card')).toBeNull(),
+          expect(
+            screen.queryByTestId('generation-progress-card')
+          ).not.toBeOnTheScreen(),
         { timeout: DRAFT_POLL_INTERVAL_MS * 3 }
       );
       expect(screen.getByTestId('sheet-daychip-0')).toBeOnTheScreen(); // h08 day-chip
@@ -1781,7 +1783,9 @@ describe('다른 후보 시트 배선', () => {
 
       fireEvent.press(screen.getByTestId('itinerary-candidate-scrim'));
 
-      await waitFor(() => expect(screen.queryByTestId(SHEET)).toBeNull());
+      await waitFor(() =>
+        expect(screen.queryByTestId(SHEET)).not.toBeOnTheScreen()
+      );
     });
   });
 
@@ -1951,7 +1955,9 @@ describe('다른 후보 시트 배선', () => {
       fireEvent.press(screen.getByTestId('itinerary-candidate-confirm'));
 
       await waitFor(() => expect(putCalls).toBe(1));
-      await waitFor(() => expect(screen.queryByTestId(SHEET)).toBeNull());
+      await waitFor(() =>
+        expect(screen.queryByTestId(SHEET)).not.toBeOnTheScreen()
+      );
     });
   });
 });
@@ -3571,7 +3577,7 @@ describe('이 여행 생성 중 확인', () => {
       await waitFor(() =>
         expect(
           screen.queryByTestId('itinerary-draft-inprogress-confirm')
-        ).toBeNull()
+        ).not.toBeOnTheScreen()
       );
       await settle();
       expect(mockReplace).not.toHaveBeenCalled();

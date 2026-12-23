@@ -152,13 +152,15 @@ internal class FakeTickets : com.trippilot.notification.domain.PushTicketReposit
     override fun countPending(): Long = recorded.count { it.ticketId !in settled }.toLong()
 }
 
-/** 삭제 유예 중인 계정이 없는 세계 — 알림 단위 테스트의 기본 상태. 유예 계정이 필요한 테스트는 [PendingDeletion] 을 쓴다. */
-internal val NoDeletionPending = com.trippilot.auth.api.AccountStatusFacade { false }
+/** 삭제 유예·전면 정지 계정이 없는 세계 — 알림 단위 테스트의 기본 상태. 그런 계정이 필요한 테스트는 [PendingDeletion] 을 쓴다. */
+internal val NoDeletionPending: com.trippilot.auth.api.AccountStatusFacade = PendingDeletion()
 
-/** 주어진 계정만 삭제 유예 중인 세계 — 처리 시점의 상태를 테스트가 바꿔 가며 확인할 수 있다. */
+/** 주어진 계정만 삭제 유예 중인 세계 — 처리 시점의 상태를 테스트가 바꿔 가며 확인할 수 있다. 전면 정지는 [suspended] 에 넣는다. */
 internal class PendingDeletion(vararg initial: UUID) : com.trippilot.auth.api.AccountStatusFacade {
     val pending = initial.toMutableSet()
+    val suspended = mutableSetOf<UUID>()
     override fun isDeletionPending(accountId: UUID) = accountId in pending
+    override fun isFullySuspended(accountId: UUID) = accountId in suspended
 }
 
 internal class FakeSchedules : NotificationScheduleRepository {
