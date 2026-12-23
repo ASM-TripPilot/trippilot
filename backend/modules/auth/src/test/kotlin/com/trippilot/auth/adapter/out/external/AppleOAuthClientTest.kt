@@ -130,7 +130,8 @@ class AppleOAuthClientTest : StringSpec({
         // 상한 걸린 요청이 500·401 로 새지 않는다.
         outcomes.toSet() shouldBe setOf(BadJwtException::class, UpstreamUnavailable::class)
         // 집합만 보면 상한 걸린 요청 일부가 401 로 새도 503 이 한 번이면 통과한다 — 조회 못 한 요청은 전부 503 이어야 한다.
-        outcomes.count { it == UpstreamUnavailable::class } shouldBeGreaterThanOrEqual 50 - fetches.get()
+        // 401 은 재조회 한 번에 하나뿐이다(첫 적재는 401 을 만들지 않는다). 그래서 503 은 50 − (fetches − 1) 이상이다.
+        outcomes.count { it == UpstreamUnavailable::class } shouldBeGreaterThanOrEqual 51 - fetches.get()
         client.fetchProfileByAccessToken(appleIdToken()).providerSub shouldBe APPLE_SUB
     }
 
