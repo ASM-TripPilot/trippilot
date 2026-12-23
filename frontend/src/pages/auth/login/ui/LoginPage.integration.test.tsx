@@ -335,7 +335,7 @@ describe('code 갈래 — 인가 전 연령 시트', () => {
 
       // 단언 1 — idle 로 돌아왔다(BR-U0-06: 계정 미생성·안내 후 로그인 화면).
       await waitFor(() =>
-        expect(screen.queryByTestId('auth-age-sheet')).toBeNull()
+        expect(screen.queryByTestId('auth-age-sheet')).not.toBeOnTheScreen()
       );
       expect(screen.getByTestId('auth-login-google')).toBeOnTheScreen();
       expect(screen.queryByTestId('auth-login-error-banner')).toBeNull();

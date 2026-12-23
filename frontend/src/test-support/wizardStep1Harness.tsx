@@ -187,7 +187,7 @@ export function wizardStep1Harness({
       () =>
         expect(
           screen.queryByTestId('trip-wizard-summary-skeleton-1')
-        ).toBeNull(),
+        ).not.toBeOnTheScreen(),
       { timeout: 5000 }
     );
   }

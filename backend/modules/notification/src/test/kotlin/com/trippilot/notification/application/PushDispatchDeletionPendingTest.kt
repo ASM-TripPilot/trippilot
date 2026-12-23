@@ -21,7 +21,7 @@ import java.util.UUID
  * 삭제 유예 중인 계정에는 **어떤 종류도** 푸시하지 않는다 — 리마인드만이 아니라 Plan-B·숙소·회고 알림도 같은 발송 지점을 지난다.
  *
  * 푸시 토큰은 일부러 안 지운다(철회해도 앱이 같은 토큰을 다시 올리지 않을 수 있다) — 보내지 않는 것을 이 지점이 지킨다. 그래서 여기서 못 막으면
- * 탈퇴하겠다고 한 사람의 폰이 계속 울린다.
+ * 탈퇴하겠다고 한 사람의 폰이 계속 울린다. 전면 정지된 계정도 같은 자리에서 막는다(로그인이 막혀 앱을 못 여는 사람이다).
  */
 class PushDispatchDeletionPendingTest : StringSpec({
 
@@ -85,6 +85,33 @@ class PushDispatchDeletionPendingTest : StringSpec({
 
         service(PendingDeletion(UUID.randomUUID()), push)
             .dispatch(Notification.raise(acc, NotificationKind.TRIP_DAY, "제목", "본문", clock.instant())) shouldBe PushOutcome.SENT
+        push.sent shouldBe 1
+    }
+
+    // ── 전면 정지(FULLY_SUSPENDED) — 로그인이 막힌 계정도 삭제 유예와 같은 자리에서 막는다 ──────────────────
+
+    NotificationKind.entries.forEach { kind ->
+        "전면 정지면 $kind 알림도 푸시하지 않는다 — 기기가 있어도" {
+            val push = Recording()
+
+            val outcome = service(PendingDeletion().apply { suspended += acc }, push).dispatch(Notification.raise(acc, kind, "제목", "본문", clock.instant()))
+
+            outcome shouldBe PushOutcome.MUTED
+            push.sent shouldBe 0
+        }
+    }
+
+    "정지가 풀리면 같은 계정에 다시 푸시하고, 남의 정지는 이 계정을 막지 않는다" {
+        val state = PendingDeletion().apply { suspended += acc }
+        val push = Recording()
+        val svc = service(state, push)
+        val n = Notification.raise(acc, NotificationKind.TRIP_DAY, "제목", "본문", clock.instant())
+
+        svc.dispatch(n) shouldBe PushOutcome.MUTED
+        state.suspended.clear()
+        state.suspended += UUID.randomUUID()
+        svc.dispatch(n) shouldBe PushOutcome.SENT
+
         push.sent shouldBe 1
     }
 })

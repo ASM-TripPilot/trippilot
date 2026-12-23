@@ -601,7 +601,9 @@ describe('I11 · 네이버 지도에서 보기', () => {
     resetPressGuard();
     fireEvent.press(screen.getByTestId('execution-place-open-naver'));
     await waitFor(() =>
-      expect(screen.queryByTestId('execution-place-opennaver-error')).toBeNull()
+      expect(
+        screen.queryByTestId('execution-place-opennaver-error')
+      ).not.toBeOnTheScreen()
     );
   });
 

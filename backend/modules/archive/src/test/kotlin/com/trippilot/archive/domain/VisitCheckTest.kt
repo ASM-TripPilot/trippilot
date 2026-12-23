@@ -1,6 +1,7 @@
 package com.trippilot.archive.domain
 
 import com.trippilot.core.error.ConflictDetected
+import com.trippilot.core.error.ErrorCode
 import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.core.spec.style.StringSpec
 import io.kotest.matchers.shouldBe
@@ -103,6 +104,13 @@ class VisitCheckTest : StringSpec({
         shouldThrow<ConflictDetected> { arrived().adjustTimes(t1, t0, t1) }
     }
 
+    "건너뛴 방문은 보정으로도 완료가 되지 않는다 — 409 VISIT_CONFLICT, 도착 시각 보정은 된다" {
+        val skipped = arrived().skip(t1)
+
+        shouldThrow<ConflictDetected> { skipped.adjustTimes(arrivedAt = null, completedAt = t1, at = t1) }.errorCode shouldBe ErrorCode.VISIT_CONFLICT
+        skipped.adjustTimes(arrivedAt = t0.plusSeconds(30), completedAt = null, at = t1).arrivedAt shouldBe t0.plusSeconds(30)
+    }
+
     "슬롯 키가 없으면 즉석 방문 — 계획에 없던 곳(US-REC-01)" {
         arrived(slotKey = null).isSpontaneous shouldBe true
         arrived().isSpontaneous shouldBe false
@@ -155,6 +163,8 @@ class VisitCheckTest : StringSpec({
                     }
                 }.getOrDefault(v) // 거절된 전이는 상태를 바꾸지 않는다
                 (v.completionSource == null) shouldBe (v.completedAt == null)
+                // DB CHECK chk_visit_check_outcome — 어긋나면 저장에서 500 이다(퍼징 2026-12-23: 건너뜀 뒤 완료 보정).
+                (v.completedAt != null && v.skippedAt != null) shouldBe false
             }
         }
     }

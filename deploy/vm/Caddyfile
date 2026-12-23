@@ -53,12 +53,17 @@
 	handle @hashed {
 		@exists file
 		header @exists Cache-Control "public, max-age=31536000, immutable"
+		# 해시 자산은 숨김 경로도 그대로 준다 — 번들이 /assets/node_modules/.pnpm/… 의 아이콘을 부른다. hide 를 걸면 그 파일이
+		# 404 가 되는데, 파일은 있으니 위 @exists 가 참이라 404 에 1년 immutable 이 붙는다.
 		file_server
 	}
 	handle {
 		# CloudFront 가 403/404 를 index.html 로 돌려주던 것과 같다.
 		try_files {path} /index.html
-		file_server
+		# 그 밖의 숨김 파일(.git·.env 등)은 어느 깊이든 404 — 썸네일·회사 소개 블록과 같다. 있는 숨김 파일은 index.html 로 대체하지 않고 404.
+		file_server {
+			hide .*
+		}
 		header Cache-Control "no-cache"
 	}
 }
@@ -68,7 +73,9 @@
 {$IMG_HOST} {
 	root * /srv/img
 	header Cache-Control "public, max-age=86400"
-	file_server
+	file_server {
+		hide .*
+	}
 }
 
 # 회사 소개(정적 한 장, deploy/vm/site). 이름은 .env 를 거치지 않는다 — 리허설 이름을 따로 둘 일이 없다.

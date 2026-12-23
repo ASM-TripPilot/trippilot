@@ -94,6 +94,15 @@ class RefreshTokenServiceTest : StringSpec({
         }
     }
 
+    "세션은 있는데 계정이 사라졌으면(파기 경합) 500 이 아니라 REFRESH_TOKEN_INVALID 다" {
+        val repo = FakeRefreshSessionRepository()
+        val first = serviceAt(start, repo).issueFor(accountId, "device-1")
+        val purged = accountsOf(Account.registerViaSocial(null, AgeMethod.SELF_DECLARED, null, start, AccountId(UUID.randomUUID())))
+
+        shouldThrow<AuthenticationRequired> { serviceAt(start, repo, purged).rotate(first.rawToken) }
+            .errorCode shouldBe ErrorCode.REFRESH_TOKEN_INVALID
+    }
+
     "미존재 토큰은 REFRESH_TOKEN_INVALID" {
         val ex = shouldThrow<AuthenticationRequired> {
             serviceAt(start, FakeRefreshSessionRepository()).rotate("no-such-token")

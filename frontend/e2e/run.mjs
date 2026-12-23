@@ -74,10 +74,20 @@ async function seed() {
     `INSERT INTO app.account (age_method, age_confirmed_at, verified_at) VALUES ('SELF_DECLARED', now(), now()) RETURNING account_id`
   ).split('\n')[0];
   const { accessToken: t } = await tokensFor(accountId);
+  // 약관 버전은 서버 현행을 읽는다 — 박아 두면 개정(처리방침 1.1, 2027-01-26 1.2)마다 400 이다.
+  const terms = await call('GET', '/terms', null);
   await call('POST', '/me/consents', t, {
-    consents: ['TERMS_OF_SERVICE', 'PRIVACY_POLICY', 'LOCATION_TERMS'].map(
-      (termsType) => ({ termsType, termsVersion: '1.0', action: 'GRANT' })
-    ),
+    consents: terms
+      .filter(({ termsType }) =>
+        ['TERMS_OF_SERVICE', 'PRIVACY_POLICY', 'LOCATION_TERMS'].includes(
+          termsType
+        )
+      )
+      .map(({ termsType, version }) => ({
+        termsType,
+        termsVersion: version,
+        action: 'GRANT',
+      })),
   });
   await call('PATCH', '/me/profile/nickname', t, {
     nickname: `e2e${randomBytes(3).toString('hex')}`,

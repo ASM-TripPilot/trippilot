@@ -165,7 +165,7 @@ describe('S1 · 카드 누름 → 고지 시트 → 인기 숙소 상세 아웃�
       )
     );
     await waitFor(() =>
-      expect(screen.queryByTestId('stay-ota-sheet')).toBeNull()
+      expect(screen.queryByTestId('stay-ota-sheet')).not.toBeOnTheScreen()
     );
   });
 });

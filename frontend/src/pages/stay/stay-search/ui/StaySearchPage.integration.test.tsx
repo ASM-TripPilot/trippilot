@@ -989,7 +989,9 @@ describe('가격대 필터 (옛 .priceFilter)', () => {
     async function waitRefetched(): Promise<void> {
       expect(screen.getByTestId('stay-search-loading')).toBeOnTheScreen();
       await waitFor(() =>
-        expect(screen.queryByTestId('stay-search-loading')).toBeNull()
+        expect(
+          screen.queryByTestId('stay-search-loading')
+        ).not.toBeOnTheScreen()
       );
     }
 

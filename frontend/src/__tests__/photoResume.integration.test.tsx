@@ -185,7 +185,7 @@ describe('🔴 TRIP-1803 · 앱 기본값에서 복귀 재조회', () => {
     comeBack();
 
     await waitFor(() =>
-      expect(screen.queryByTestId(`${NOTICE}-settings`)).toBeNull()
+      expect(screen.queryByTestId(`${NOTICE}-settings`)).not.toBeOnTheScreen()
     );
   });
 

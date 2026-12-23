@@ -8,8 +8,10 @@ import jakarta.persistence.Column
 import jakarta.persistence.Entity
 import jakarta.persistence.Id
 import jakarta.persistence.Table
+import org.hibernate.annotations.ColumnTransformer
 import org.hibernate.annotations.JdbcTypeCode
 import org.hibernate.type.SqlTypes
+import org.slf4j.LoggerFactory
 import org.springframework.data.jpa.repository.JpaRepository
 import org.springframework.stereotype.Repository
 import java.time.Instant
@@ -32,9 +34,12 @@ class DeletionScheduleJpaEntity(
     @Column(name = "purge_at")
     var purgeAt: Instant,
 
+    // 값은 `Any?` 로 받는다 — `List<String>` 이면 목록이 아닌 값 하나로 Hibernate 가 적재에서 던져 그 계정의 삭제 요청·**철회**가 500 이 된다
+    // (철회 못 하면 30일 뒤 파기된다). 최상위가 객체가 아니면 읽는 SQL 에서 `{}` 로 바꾼다. 요청 때 고지한 기록이라 철회 저장이 덮지 않는다(updatable=false).
     @JdbcTypeCode(SqlTypes.JSON)
-    @Column(name = "cascade_summary")
-    var cascadeSummary: Map<String, List<String>>,
+    @ColumnTransformer(read = "CASE WHEN jsonb_typeof(cascade_summary) = 'object' THEN cascade_summary ELSE jsonb_build_object() END")
+    @Column(name = "cascade_summary", updatable = false)
+    var cascadeSummary: Map<String, Any?>,
 
     @Column(name = "cancelled_at")
     var cancelledAt: Instant?,
@@ -65,12 +70,23 @@ private fun DeletionScheduleJpaEntity.toDomain(): DeletionSchedule =
         accountId = AccountId(accountId),
         requestedAt = requestedAt,
         purgeAt = purgeAt,
+        // 이 요약은 고지 기록일 뿐 파기 대상을 정하지 않는다(파기는 CascadeSummary.forAccount 의 목록을 쓴다) — 못 읽는 값은 비우고 남긴다.
         cascadeSummary = CascadeSummary(
-            purgeScheduled = cascadeSummary["purgeScheduled"] ?: emptyList(),
-            legallyRetained = cascadeSummary["legallyRetained"] ?: emptyList(),
+            purgeScheduled = stringList("purgeScheduled"),
+            legallyRetained = stringList("legallyRetained"),
         ),
         cancelledAt = cancelledAt,
     )
+
+private fun DeletionScheduleJpaEntity.stringList(key: String): List<String> {
+    val raw = cascadeSummary[key] as? List<*>
+    if (raw == null || raw.any { it !is String }) {
+        log.warn("deletion_schedule.cascade_summary unreadable deletionId={} key={} — 읽을 수 있는 값만 쓴다", deletionId, key)
+    }
+    return raw.orEmpty().filterIsInstance<String>()
+}
+
+private val log = LoggerFactory.getLogger(JpaDeletionScheduleRepository::class.java)
 
 private fun DeletionSchedule.toEntity(): DeletionScheduleJpaEntity =
     DeletionScheduleJpaEntity(

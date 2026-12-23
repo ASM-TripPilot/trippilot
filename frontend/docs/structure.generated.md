@@ -1755,7 +1755,7 @@
 - `src/shared/lib/nicknameFormat.ts`  →  NicknameFormatResult · NICKNAME_MIN_LENGTH · NICKNAME_MAX_LENGTH · validateNicknameFormat
 - `src/shared/lib/photoLicense.ts`  →  PHOTO_CREDIT · resolvePhotoPolicy
 - `src/shared/lib/placeCover.ts`  →  fnv1a32 · placeCoverSource
-- `src/shared/lib/pressGuard.ts`  →  SHEET_APPLY_WINDOW_MS · guardPress · respectPressGuard · openPressGuardWindow · resetPressGuard · PressLock · createPressLock · usePressLock · PRESS_GUARD_SCREEN_LISTENERS
+- `src/shared/lib/pressGuard.ts`  →  WINDOW_MS · SHEET_APPLY_WINDOW_MS · guardPress · respectPressGuard · openPressGuardWindow · resetPressGuard · PressLock · createPressLock · usePressLock · PRESS_GUARD_SCREEN_LISTENERS
 - `src/shared/lib/reduceMotion.ts`  →  onReduceMotionAnswer · startUnlessReduceMotion · useReduceMotion · resetReduceMotionForTests
 - `src/shared/lib/seoulDate.ts`  →  seoulDate · seoulTime · seoulInstant
 - `src/shared/lib/sheetHandle.ts`  →  SHEET_HANDLE_INDICATOR_STYLE
