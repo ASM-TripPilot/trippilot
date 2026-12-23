@@ -267,7 +267,7 @@ paths:
                 termsVersion: { type: string }
       responses:
         '200': { description: 반영 완료 }
-        '404': { description: 그 약관 종류의 현행 판이 없음 }
+        '404': { description: '알 수 없는 termsType 이거나, 그 약관 종류의 현행 판이 없음' }
 
   /me/marketing-consent:
     put:
@@ -4178,8 +4178,9 @@ components:
             fields:
               type: [array, "null"]
               description: >
-                필드 단위 오류가 있을 때만 배열이다(VALIDATION_ERROR 의 일부). 그 밖의 오류에서는 **null 로 온다** —
-                다른 계약 필드처럼 생략되지 않는다(퍼징 2026-12-23 실측). 읽는 쪽은 null 을 빈 목록으로 다룬다.
+                필드 오류가 있으면 배열이다(VALIDATION_ERROR 의 일부, 빈 배열일 수 있다 — 예: 질의 파라미터의 NUL 문자).
+                그 밖의 오류에서는 **null 로 온다** — 다른 계약 필드처럼 생략되지 않는다(퍼징 2026-12-23 실측).
+                읽는 쪽은 null 을 빈 목록으로 다룬다.
               items:
                 type: object
                 properties:
@@ -4244,6 +4245,7 @@ components:
             위치 동의가 없으면 **저장되지 않는다**(INV-U5-04). 보내는 것 자체는 오류가 아니다.
             위도·경도 중 하나만 오거나, 범위 밖(위도 ±90 · 경도 ±180)이거나, 문자열 `"NaN"`·`"Infinity"` 로 오면 **거부하지 않고
             좌표만 버린다**(201) — 사진 등록이 좌표 때문에 막히지 않는다. 따옴표 없는 `NaN` 은 JSON 이 아니라 본문 해석 오류(400)다.
+            숫자 문자열(`"12.5"`)은 숫자로 받아들여진다.
         exifLng:
           type: number
           format: double

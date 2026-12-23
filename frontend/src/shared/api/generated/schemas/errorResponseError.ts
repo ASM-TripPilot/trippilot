@@ -16,7 +16,7 @@ export type ErrorResponseError = {
   message: string;
   traceId?: string;
   /**
-   * 필드 단위 오류가 있을 때만 배열이다(VALIDATION_ERROR 의 일부). 그 밖의 오류에서는 **null 로 온다** — 다른 계약 필드처럼 생략되지 않는다(퍼징 2026-12-23 실측). 읽는 쪽은 null 을 빈 목록으로 다룬다.
+   * 필드 오류가 있으면 배열이다(VALIDATION_ERROR 의 일부, 빈 배열일 수 있다 — 예: 질의 파라미터의 NUL 문자). 그 밖의 오류에서는 **null 로 온다** — 다른 계약 필드처럼 생략되지 않는다(퍼징 2026-12-23 실측). 읽는 쪽은 null 을 빈 목록으로 다룬다.
    * @nullable
    */
   fields?: ErrorResponseErrorFieldsItem[] | null;
