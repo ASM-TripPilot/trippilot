@@ -14,6 +14,7 @@ import com.trippilot.core.error.FieldError
 import com.trippilot.core.error.ResourceNotFound
 import com.trippilot.core.error.ValidationFailed
 import com.trippilot.trip.api.TripFacade
+import org.slf4j.LoggerFactory
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
 import java.time.Clock
@@ -62,13 +63,18 @@ class VisitRecordService(
         if (current.size >= MAX_PHOTOS_PER_VISIT) {
             throw ValidationFailed(listOf(FieldError("photos", "한 방문에 사진은 최대 ${MAX_PHOTOS_PER_VISIT}장까지 붙일 수 있습니다")))
         }
+        // 모양이 틀린 좌표(반쪽·범위 밖)는 **좌표만** 버린다 — 사진 본체가 좌표 때문에 막히면 안 된다. 동의 여부와 무관하다
+        // (동의가 없으면 어차피 버린다). 거부(400)하면 앱은 필드 오류를 읽지 않고 같은 메타로 재시도해 그 사진이 영구 실패다.
+        // 거르지 않으면 도메인 `require` 가 IllegalArgumentException 으로 터져 500 이었다(퍼징 2026-12-23).
+        val malformed = malformedCoordinateFields(command.exifLat, command.exifLng)
+        if (malformed.isNotEmpty()) log.warn("사진 좌표 모양이 틀려 좌표만 버린다 fields={}", malformed) // 값은 위치정보라 싣지 않는다
         val attached = VisitPhotoMeta.attach(
             visitCheckId = visitCheckId,
             localAssetId = command.localAssetId,
             deviceId = command.deviceId,
             takenAt = command.takenAt,
-            exifLat = command.exifLat,
-            exifLng = command.exifLng,
+            exifLat = command.exifLat.takeIf { malformed.isEmpty() },
+            exifLng = command.exifLng.takeIf { malformed.isEmpty() },
             sortOrder = command.sortOrder ?: nextSortOrder(visitCheckId),
             gpsRecordingOptIn = locationConsents.hasGpsRecordingOptIn(accountId),
         )
@@ -85,6 +91,14 @@ class VisitRecordService(
             legalLogs.recordCollection(accountId, LocationCollectionSource.PHOTO_EXIF, saved.visitPhotoMetaId)
         }
         return saved
+    }
+
+    /** [VisitPhotoMeta] 의 좌표 `require` 와 같은 판정 — 틀린 필드 **이름**만 돌려준다(반쪽이면 빠진 쪽). NaN 도 범위 밖이다. */
+    private fun malformedCoordinateFields(lat: Double?, lng: Double?): List<String> = buildList {
+        if (lat == null && lng != null) add("exifLat")
+        if (lng == null && lat != null) add("exifLng")
+        if (lat != null && lat !in -90.0..90.0) add("exifLat")
+        if (lng != null && lng !in -180.0..180.0) add("exifLng")
     }
 
     /**
@@ -183,6 +197,8 @@ class VisitRecordService(
          * 상한 없는 등록 경로는 그 자체로 남용 통로다.
          */
         const val MAX_PHOTOS_PER_VISIT = 30
+
+        private val log = LoggerFactory.getLogger(VisitRecordService::class.java)
     }
 }
 
