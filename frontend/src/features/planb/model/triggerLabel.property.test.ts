@@ -28,11 +28,14 @@ const epochDayOf = (iso: string): number =>
 const KINDS: TriggerKind[] = ['WEATHER', 'CLOSURE', 'DELAY', 'MANUAL'];
 const VARIANTS = Object.values(TriggerVariant) as NonNullable<TriggerVariant>[];
 
-/** FE-B 이전 `triggerPillCopy`(TRIP-748 D2) — 성질 ④의 오라클. 구현을 고쳐도 이 사본은 고치지 않는다. */
+/**
+ * FE-B 이전 `triggerPillCopy`(TRIP-748 D2) — 성질 ④의 오라클. 구현을 고쳐도 이 사본은 고치지 않는다.
+ * 예외 하나 — 공백뿐인 이름은 없음으로 본다. 변형과 무관하게 앱 전체 규칙이 바뀌었다(#2016 `slotDisplayName`).
+ */
 function oldPillCopy(kind: TriggerKind, slot?: TriggerPillSlot | null): string {
   const { label } = TRIGGER_LABELS[kind];
   const name = slot?.nameKo;
-  if (!slot || !name) return label;
+  if (!slot || !name?.trim()) return label;
   if (kind === 'WEATHER') {
     return `${label} · ${name} ${Number(slot.startAt.slice(0, 2))}시`;
   }
@@ -181,6 +184,7 @@ describe('PBT-SA-22 · 라벨·알약·날짜어', () => {
           ['CLOSURE', { nameKo: '해운대 해변', startAt: '17:00:00' }],
           ['WEATHER', { nameKo: '해운대 해변', startAt: '09:45:00' }],
           ['MANUAL', { nameKo: '해운대 해변', startAt: '10:00:00' }],
+          ['WEATHER', { nameKo: ' ', startAt: '00:00:00' }], // 공백뿐인 이름 = 없음(#2016) — CI 반례 seed 1314104558
         ],
       }
     );
