@@ -2108,7 +2108,9 @@ describe('완성 셸(h14) 얼굴', () => {
       await waitFor(() => expect(basesCalls).toBe(1));
       // 단언 — 거점 조회가 도착하면 「거점 숙소가 없어요」가 없다
       await waitFor(() =>
-        expect(screen.queryByTestId('itinerary-plan-no-base')).toBeNull()
+        expect(
+          screen.queryByTestId('itinerary-plan-no-base')
+        ).not.toBeOnTheScreen()
       );
     });
 
