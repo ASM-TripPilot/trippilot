@@ -98,7 +98,7 @@ class InputErrorContractIT : AbstractPostgresIntegrationTest() {
         // 어느 파라미터가 문제인지 알려야 클라이언트가 고칠 수 있다.
         body["error"]["fields"][0]["field"].asText() shouldBe "tripId"
         // ADR-0011 — 봉투는 어떤 갈래로 가든 지킨다.
-        body["error"]["traceId"].asText().shouldNotBeBlank()
+        body["error"]["traceId"].textValue().shouldNotBeBlank()
     }
 
     @Test
@@ -172,7 +172,7 @@ class InputErrorContractIT : AbstractPostgresIntegrationTest() {
         res.statusCode.value() shouldBe 405
         (HttpMethod.POST in res.headers.allow) shouldBe true
         body["error"]["code"].asText() shouldBe "VALIDATION_ERROR"
-        body["error"]["traceId"].asText().shouldNotBeBlank()
+        body["error"]["traceId"].textValue().shouldNotBeBlank()
     }
 
     /** `/reflections/{dayDate}` 는 POST·PUT 만 있어, GET 은 값이 무엇이든 날짜를 해석하기 전에 405 다. */
@@ -211,7 +211,7 @@ class InputErrorContractIT : AbstractPostgresIntegrationTest() {
             res.statusCode.value() shouldBe 415
             (MediaType.APPLICATION_JSON in res.headers.accept) shouldBe true
             body["error"]["code"].asText() shouldBe "VALIDATION_ERROR"
-            body["error"]["traceId"].asText().shouldNotBeBlank()
+            body["error"]["traceId"].textValue().shouldNotBeBlank()
         }
     }
 
@@ -251,7 +251,7 @@ class InputErrorContractIT : AbstractPostgresIntegrationTest() {
                 val (status, body) = jdk("GET", path, token)
                 status shouldBe 400
                 body["error"]["code"].asText() shouldBe "VALIDATION_ERROR"
-                body["error"]["traceId"].asText().shouldNotBeBlank()
+                body["error"]["traceId"].textValue().shouldNotBeBlank()
             }
         }
     }
@@ -267,7 +267,7 @@ class InputErrorContractIT : AbstractPostgresIntegrationTest() {
             res.first shouldBe 400
             res.second["error"]["code"].asText() shouldBe "VALIDATION_ERROR"
             res.second["error"]["fields"][0]["field"].asText() shouldBe field
-            res.second["error"]["traceId"].asText().shouldNotBeBlank()
+            res.second["error"]["traceId"].textValue().shouldNotBeBlank()
         }
     }
 
@@ -354,7 +354,7 @@ class InputErrorContractIT : AbstractPostgresIntegrationTest() {
         res.statusCode() shouldBe 406
         res.headers().firstValue("Content-Type").orElse("") shouldContain "application/json"
         parse(res.body())["error"]["code"].asText() shouldBe "VALIDATION_ERROR"
-        parse(res.body())["error"]["traceId"].asText().shouldNotBeBlank()
+        parse(res.body())["error"]["traceId"].textValue().shouldNotBeBlank()
     }
 
     @Test
@@ -383,7 +383,7 @@ class InputErrorContractIT : AbstractPostgresIntegrationTest() {
 
         status shouldBe 400
         body["error"]["code"].asText() shouldBe "VALIDATION_ERROR"
-        body["error"]["traceId"].asText().shouldNotBeBlank()
+        body["error"]["traceId"].textValue().shouldNotBeBlank()
     }
 
     /** `Map` 의 키는 String 역직렬화기를 지나지 않는다 — 값만 보는 방식이면 여기서 샌다. */
@@ -414,7 +414,7 @@ class InputErrorContractIT : AbstractPostgresIntegrationTest() {
 
         status shouldBe 400
         body["error"]["code"].asText() shouldBe "VALIDATION_ERROR"
-        body["error"]["traceId"].asText().shouldNotBeBlank()
+        body["error"]["traceId"].textValue().shouldNotBeBlank()
     }
 
     /**
@@ -427,7 +427,7 @@ class InputErrorContractIT : AbstractPostgresIntegrationTest() {
 
         status shouldBe 400
         body["error"]["code"].asText() shouldBe "VALIDATION_ERROR"
-        body["error"]["traceId"].asText().shouldNotBeBlank()
+        body["error"]["traceId"].textValue().shouldNotBeBlank()
         body.toString().contains("probe") shouldBe false
     }
 
@@ -445,7 +445,7 @@ class InputErrorContractIT : AbstractPostgresIntegrationTest() {
                 withClue(path) {
                     status shouldBe 400
                     body["error"]["code"].asText() shouldBe "VALIDATION_ERROR"
-                    body["error"]["traceId"].asText().shouldNotBeBlank()
+                    body["error"]["traceId"].textValue().shouldNotBeBlank()
                     body.toString().contains("probe") shouldBe false
                 }
             }

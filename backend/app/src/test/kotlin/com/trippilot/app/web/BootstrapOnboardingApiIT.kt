@@ -113,7 +113,7 @@ class BootstrapOnboardingApiIT : AbstractPostgresIntegrationTest() {
         // 이제 완료 가능
         val (completeStatus, completeBody) = call(HttpMethod.POST, "/api/v1/onboarding/complete", token)
         completeStatus shouldBe 200
-        completeBody["onboardingCompletedAt"].asText().shouldNotBeBlank()
+        completeBody["onboardingCompletedAt"].textValue().shouldNotBeBlank()
 
         // 부트스트랩에 반영
         call(HttpMethod.GET, "/api/v1/bootstrap", token).second["session"]["onboardingCompleted"].asBoolean() shouldBe true
@@ -121,7 +121,7 @@ class BootstrapOnboardingApiIT : AbstractPostgresIntegrationTest() {
         // 멱등 — 재호출도 200, 완료 시각 존재(정확 시각 불변은 단위테스트가 fixed clock 으로 검증).
         val (againStatus, againBody) = call(HttpMethod.POST, "/api/v1/onboarding/complete", token)
         againStatus shouldBe 200
-        againBody["onboardingCompletedAt"].asText().shouldNotBeBlank()
+        againBody["onboardingCompletedAt"].textValue().shouldNotBeBlank()
     }
 
     @TestConfiguration

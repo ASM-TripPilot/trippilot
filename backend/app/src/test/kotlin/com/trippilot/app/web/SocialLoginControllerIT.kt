@@ -59,8 +59,8 @@ class SocialLoginControllerIT : AbstractPostgresIntegrationTest() {
 
         status shouldBe 200
         body["isNewUser"].asBoolean() shouldBe true
-        body["accessToken"].asText().shouldNotBeBlank()
-        body["refreshToken"].asText().shouldNotBeBlank()
+        body["accessToken"].textValue().shouldNotBeBlank()
+        body["refreshToken"].textValue().shouldNotBeBlank()
     }
 
     @Test
@@ -72,8 +72,8 @@ class SocialLoginControllerIT : AbstractPostgresIntegrationTest() {
 
         status shouldBe 200
         body["isNewUser"].asBoolean() shouldBe true
-        body["accessToken"].asText().shouldNotBeBlank()
-        body["refreshToken"].asText().shouldNotBeBlank()
+        body["accessToken"].textValue().shouldNotBeBlank()
+        body["refreshToken"].textValue().shouldNotBeBlank()
     }
 
     /**
@@ -95,7 +95,7 @@ class SocialLoginControllerIT : AbstractPostgresIntegrationTest() {
 
         status shouldBe 200
         body["isNewUser"].asBoolean() shouldBe true
-        body["accessToken"].asText().shouldNotBeBlank()
+        body["accessToken"].textValue().shouldNotBeBlank()
         body["account"]["socialProviders"].map { it.asText() } shouldBe listOf("APPLE")
     }
 
