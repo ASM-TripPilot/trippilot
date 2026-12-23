@@ -14,6 +14,7 @@ import com.trippilot.core.error.ErrorCode
 import com.trippilot.core.error.ProviderNotSupported
 import com.trippilot.core.error.UpstreamUnavailable
 import io.kotest.assertions.throwables.shouldThrow
+import io.kotest.assertions.withClue
 import io.kotest.core.spec.style.StringSpec
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.string.shouldNotContain
@@ -159,6 +160,20 @@ class AppleOAuthClientTest : StringSpec({
             }
         }
     }
+
+    // ── 뮤테이션 생존 줄(2026-12-23) — 빠지면 401 이 아니라 NPE 500 이나 엉뚱한 상태로 샌다 ──
+
+    "서명은 맞는데 sub 나 aud 가 없는 토큰도 401 이다 — NPE 500 으로 새지 않는다" {
+        for (claim in listOf("sub", "aud")) withClue(claim) {
+            shouldThrow<BadJwtException> { appleClient().fetchProfileByAccessToken(appleIdTokenWithout(claim)) }
+        }
+    }
+
+    "설정이 하나만 빠져도 501 이다 — JWKS 조회 실패(503)나 검증 실패(401)로 바뀌지 않는다 (TRIP-249)" {
+        for ((name, client) in listOf("clientId" to appleClient(clientId = ""), "issuer" to appleClient(issuer = ""), "jwksUri" to appleClient(jwksUri = ""))) {
+            withClue(name) { shouldThrow<ProviderNotSupported> { client.fetchProfileByAccessToken(appleIdToken()) } }
+        }
+    }
 })
 
 // ── 픽스처 ───────────────────────────────────────────────────────────────────────
@@ -224,5 +239,19 @@ private fun appleIdToken(
 
     return SignedJWT(JWSHeader.Builder(JWSAlgorithm.RS256).keyID(key.keyID).build(), claims)
         .apply { sign(RSASSASigner(key)) }
+        .serialize()
+}
+
+/** 서명·iss·exp 는 맞고 [claim](`sub`·`aud`) 하나만 뺀 토큰. */
+private fun appleIdTokenWithout(claim: String): String {
+    val claims = JWTClaimsSet.Builder()
+        .issuer(APPLE_ISSUER)
+        .apply { if (claim != "sub") subject(APPLE_SUB) }
+        .apply { if (claim != "aud") audience(BUNDLE_ID) }
+        .issueTime(Date.from(Instant.now()))
+        .expirationTime(Date.from(Instant.now().plusSeconds(600)))
+        .build()
+    return SignedJWT(JWSHeader.Builder(JWSAlgorithm.RS256).keyID(appleKey.keyID).build(), claims)
+        .apply { sign(RSASSASigner(appleKey)) }
         .serialize()
 }

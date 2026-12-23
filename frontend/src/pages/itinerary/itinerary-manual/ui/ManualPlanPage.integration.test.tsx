@@ -761,7 +761,9 @@ describe('편집 배선 — 순서·시각·저장·장소 추가', () => {
       fireEvent.press(screen.getByTestId('itinerary-manual-time-wheel-h-15'));
       fireEvent.press(screen.getByTestId('itinerary-manual-time-apply'));
       resetPressGuard(); // 연타 창이 지난 것과 같다(TRIP-1793 D4 — 시트를 닫는 누름이 창을 연다)
-      await waitFor(() => expect(screen.queryByTestId(SHEET)).toBeNull());
+      await waitFor(() =>
+        expect(screen.queryByTestId(SHEET)).not.toBeOnTheScreen()
+      );
 
       const body = await save();
       const c = body.days[0].slots.find((s) => s.poiId === 'c');
@@ -793,7 +795,9 @@ describe('편집 배선 — 순서·시각·저장·장소 추가', () => {
       fireEvent.press(screen.getByTestId('itinerary-manual-time-wheel-h-14'));
       fireEvent.press(screen.getByTestId('itinerary-manual-time-apply'));
       resetPressGuard(); // 연타 창이 지난 것과 같다(TRIP-1793 D4 — 시트를 닫는 누름이 창을 연다)
-      await waitFor(() => expect(screen.queryByTestId(SHEET)).toBeNull());
+      await waitFor(() =>
+        expect(screen.queryByTestId(SHEET)).not.toBeOnTheScreen()
+      );
 
       const body = await save();
       const c = body.days[0].slots.find((s) => s.poiId === 'c');
@@ -822,7 +826,9 @@ describe('편집 배선 — 순서·시각·저장·장소 추가', () => {
       expect(screen.getByTestId(SHEET)).toBeOnTheScreen();
 
       fireEvent(screen.getByTestId(SHEET), 'close');
-      await waitFor(() => expect(screen.queryByTestId(SHEET)).toBeNull());
+      await waitFor(() =>
+        expect(screen.queryByTestId(SHEET)).not.toBeOnTheScreen()
+      );
 
       const body = await save();
       const c = body.days[0].slots.find((s) => s.poiId === 'c');
@@ -848,7 +854,9 @@ describe('편집 배선 — 순서·시각·저장·장소 추가', () => {
 
       // 딤 탭 닫힘 대리 — 시트의 onClose 를 부른다(없으면 조용히 아무 일도 안 일어난다).
       fireEvent(sheet, 'close');
-      await waitFor(() => expect(screen.queryByTestId(SHEET)).toBeNull());
+      await waitFor(() =>
+        expect(screen.queryByTestId(SHEET)).not.toBeOnTheScreen()
+      );
 
       fireEvent.press(screen.getByTestId(`slot-stopcard-timechip-${k('a')}`));
       expect(await screen.findByTestId(SHEET)).toBeOnTheScreen();
@@ -857,7 +865,9 @@ describe('편집 배선 — 순서·시각·저장·장소 추가', () => {
       expect(readout).not.toHaveTextContent(/^시작 13:00/);
       fireEvent.press(screen.getByTestId('itinerary-manual-time-close'));
       resetPressGuard();
-      await waitFor(() => expect(screen.queryByTestId(SHEET)).toBeNull());
+      await waitFor(() =>
+        expect(screen.queryByTestId(SHEET)).not.toBeOnTheScreen()
+      );
 
       fireEvent.press(screen.getByTestId(`slot-stopcard-timechip-${k('c')}`));
       expect(await screen.findByTestId(SHEET)).toBeOnTheScreen();
@@ -865,7 +875,9 @@ describe('편집 배선 — 순서·시각·저장·장소 추가', () => {
 
       fireEvent.press(screen.getByTestId('itinerary-manual-time-close'));
       resetPressGuard(); // 연타 창이 지난 것과 같다(TRIP-1793 D4 — 시트를 닫는 누름이 창을 연다)
-      await waitFor(() => expect(screen.queryByTestId(SHEET)).toBeNull());
+      await waitFor(() =>
+        expect(screen.queryByTestId(SHEET)).not.toBeOnTheScreen()
+      );
 
       const body = await save();
       const c = body.days[0].slots.find((s) => s.poiId === 'c');
@@ -1266,7 +1278,9 @@ describe('편집 배선 — 순서·시각·저장·장소 추가', () => {
       ).toHaveTextContent('시작 14:00 · 종료 15:00');
       fireEvent.press(screen.getByTestId('itinerary-manual-time-apply'));
       resetPressGuard();
-      await waitFor(() => expect(screen.queryByTestId(SHEET)).toBeNull());
+      await waitFor(() =>
+        expect(screen.queryByTestId(SHEET)).not.toBeOnTheScreen()
+      );
       expect(draft()).toEqual([
         ['p1', '12:00:00', '13:00:00'],
         ['p2', '13:00:00', '14:00:00'],

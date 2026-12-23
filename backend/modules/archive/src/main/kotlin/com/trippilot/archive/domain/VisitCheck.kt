@@ -107,6 +107,9 @@ data class VisitCheck(
     fun adjustTimes(arrivedAt: Instant?, completedAt: Instant?, at: Instant): VisitCheck {
         val newArrived = arrivedAt ?: this.arrivedAt
         val newCompleted = completedAt ?: this.completedAt
+        // 건너뛴 방문은 완료가 될 수 없다 — [complete] 와 같은 409 다. 막지 않으면 DB CHECK(chk_visit_check_outcome)에 걸려
+        // 저장에서 500 이었다(퍼징 2026-12-23). 도착 시각 보정은 막지 않는다.
+        if (newCompleted != null && skippedAt != null) requireOpen(VisitOutcome.COMPLETED)
         if (newCompleted != null && newArrived == null) {
             throw ConflictDetected(message = "완료 시각만 남길 수 없습니다 — 도착 시각이 필요합니다.")
         }

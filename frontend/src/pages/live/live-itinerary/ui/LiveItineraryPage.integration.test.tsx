@@ -728,7 +728,9 @@ describe('허브 — 얼굴·뒤로가기·재계획 진입·장소 이동', () 
       });
       expect(mockAutomationEnable).toHaveBeenCalledTimes(1);
       await waitFor(() =>
-        expect(screen.queryByTestId('location-explainer-root')).toBeNull()
+        expect(
+          screen.queryByTestId('location-explainer-root')
+        ).not.toBeOnTheScreen()
       );
     });
 
@@ -3688,7 +3690,9 @@ describe('관람 중 카드 [사진]·[메모]', () => {
       await waitFor(() => expect(gates).toHaveLength(2));
       expect(screen.getByTestId(PROGRESS)).toHaveTextContent('2/3 붙이는 중');
       await releaseAll(3);
-      await waitFor(() => expect(screen.queryByTestId(PROGRESS)).toBeNull());
+      await waitFor(() =>
+        expect(screen.queryByTestId(PROGRESS)).not.toBeOnTheScreen()
+      );
     });
 
     it('HM4 [사진]을 같은 틱에 두 번, 진행 중에 또 눌러도 목록 조회·피커는 1회뿐이다', async () => {
@@ -3726,7 +3730,9 @@ describe('관람 중 카드 [사진]·[메모]', () => {
 
       await waitFor(() => expect(hitCount(PHOTOS_POST)).toBe(4));
       expect(photoBodies[3]).toMatchObject({ localAssetId: 'a2' });
-      await waitFor(() => expect(screen.queryByTestId(NOTICE)).toBeNull());
+      await waitFor(() =>
+        expect(screen.queryByTestId(NOTICE)).not.toBeOnTheScreen()
+      );
       expect(screen.queryByTestId(RETRY)).toBeNull();
     });
   });
@@ -5650,7 +5656,9 @@ describe('방문 체크', () => {
       // 슬롯이 done 으로 — [방문 완료] 사라지고 우측에 계획 시각 "13:00" + "방문" 이 뜬다
       // (TRIP-746 done 카드 · BR-U4-34 계획값. 옛 시각범위 배지 "13:00–14:00" 은 삭제됐다).
       await waitFor(() =>
-        expect(screen.queryByTestId('execution-arrive-complete')).toBeNull()
+        expect(
+          screen.queryByTestId('execution-arrive-complete')
+        ).not.toBeOnTheScreen()
       );
       expect(
         screen.getByTestId(`execution-live-slot-visit-time-${TODAY}#p1`)
@@ -5785,7 +5793,9 @@ describe('방문 체크', () => {
         []
       );
       await waitFor(() =>
-        expect(screen.queryByTestId('execution-arrive-complete')).toBeNull()
+        expect(
+          screen.queryByTestId('execution-arrive-complete')
+        ).not.toBeOnTheScreen()
       );
       expect(
         screen.getByTestId(`execution-live-slot-visit-time-${TODAY}#p1`)
@@ -5846,7 +5856,9 @@ describe('방문 체크', () => {
         await waitFor(() => expect(failed).toBe(true));
         await waitFor(() => {
           expect(screen.getByTestId(arriveId(TODAY, 'p2'))).toBeOnTheScreen();
-          expect(screen.queryByTestId('execution-arrive-complete')).toBeNull();
+          expect(
+            screen.queryByTestId('execution-arrive-complete')
+          ).not.toBeOnTheScreen();
         });
         expect(
           screen.getByTestId(`execution-live-slot-status-${TODAY}#p2`)
@@ -6210,7 +6222,9 @@ describe('방문 체크', () => {
       await waitFor(() => expect(posts).toBe(1));
       await waitFor(() => {
         expect(screen.getByTestId(arriveId(TODAY, 'p1'))).toBeOnTheScreen();
-        expect(screen.queryByTestId('execution-arrive-complete')).toBeNull();
+        expect(
+          screen.queryByTestId('execution-arrive-complete')
+        ).not.toBeOnTheScreen();
       });
       // 가드 해제가 롤백 재렌더보다 늦게 오는 구현도 있다 — 사람 손가락처럼 한 틱 쉬고 누른다(02c ★4).
       await act(() => new Promise((resolve) => setTimeout(resolve, 0)));
@@ -7614,7 +7628,9 @@ describe('방문 체크', () => {
 
       // 단언 ④ — 완료 카드도 같은 14:07(화면 안에서 시각이 14:44 → 14:07 로 바뀌지 않는다, Q-093).
       await waitFor(() =>
-        expect(screen.queryByTestId('execution-arrive-complete')).toBeNull()
+        expect(
+          screen.queryByTestId('execution-arrive-complete')
+        ).not.toBeOnTheScreen()
       );
       expect(
         screen.getByTestId(`execution-live-slot-visit-time-${TODAY}#p1`)
@@ -8011,15 +8027,20 @@ describe('기회 카드 (상황 감지 FE-C)', () => {
     // 실행 ① — 같은 날 비 위험이 뜬다(알약 = 새 목록 도착의 증거) → 행사가 빠져 요즘 인기로 바뀐다. 열려 있던 카드는 사라진다.
     await refetchTriggers([rain]);
     await screen.findByTestId('execution-live-trigger-chip');
-    await waitFor(() => expect(screen.queryByTestId(CARD)).toBeNull(), {
-      timeout: 2000,
-    });
+    await waitFor(
+      () => expect(screen.queryByTestId(CARD)).not.toBeOnTheScreen(),
+      {
+        timeout: 2000,
+      }
+    );
     expect(screen.getByTestId(BAR_EVENT)).toBeEnabled();
 
     // 실행 ② — 위험이 풀린다(알약 사라짐 = 새 목록 도착) → 기회가 다시 행사다.
     await refetchTriggers([]);
     await waitFor(() =>
-      expect(screen.queryByTestId('execution-live-trigger-chip')).toBeNull()
+      expect(
+        screen.queryByTestId('execution-live-trigger-chip')
+      ).not.toBeOnTheScreen()
     );
     await settle();
 
@@ -8299,7 +8320,9 @@ describe('기회 카드 (상황 감지 FE-C)', () => {
     // 실행 ③ — 위험이 풀린다(i06 [적용]이 소비) → 행사가 다시 첫 장이다. 알약이 사라진 것 = 새 목록 도착의 증거.
     await refetchTriggers([]);
     await waitFor(() =>
-      expect(screen.queryByTestId('execution-live-trigger-chip')).toBeNull()
+      expect(
+        screen.queryByTestId('execution-live-trigger-chip')
+      ).not.toBeOnTheScreen()
     );
     await settle();
 

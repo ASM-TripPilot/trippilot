@@ -3,6 +3,7 @@ package com.trippilot.auth.application
 import com.trippilot.auth.domain.Account
 import com.trippilot.auth.domain.AccountId
 import com.trippilot.auth.domain.AgeMethod
+import com.trippilot.auth.domain.SanctionStatus
 import com.trippilot.auth.domain.port.AccountRepository
 import io.kotest.core.spec.style.StringSpec
 import io.kotest.matchers.shouldBe
@@ -48,5 +49,20 @@ class AuthAccountStatusFacadeTest : StringSpec({
 
         facade.isDeletionPending(purged.id.value) shouldBe false
         facade.isDeletionPending(UUID.randomUUID()) shouldBe false
+    }
+
+    "전면 정지면 true, 풀면 다시 false 다 — 경고·커뮤니티 정지·없는 계정은 false" {
+        val accounts = Accounts()
+        val facade = AuthAccountStatusFacade(accounts)
+        val active = accounts.save(Account.registerViaSocial(null, AgeMethod.SELF_DECLARED, null, now))
+        val id = active.id.value
+
+        for (s in SanctionStatus.entries) {
+            accounts.save(active.applySanction(s))
+            facade.isFullySuspended(id) shouldBe (s == SanctionStatus.FULLY_SUSPENDED)
+        }
+        accounts.save(active.applySanction(SanctionStatus.NONE))
+        facade.isFullySuspended(id) shouldBe false
+        facade.isFullySuspended(UUID.randomUUID()) shouldBe false
     }
 })

@@ -6,6 +6,7 @@ import com.trippilot.auth.domain.AgeMethod
 import com.trippilot.auth.domain.port.AccountRepository
 import com.trippilot.security.AccessTokenIssuer
 import com.trippilot.testsupport.AbstractPostgresIntegrationTest
+import io.kotest.assertions.withClue
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.string.shouldStartWith
 import org.junit.jupiter.api.Test
@@ -60,6 +61,17 @@ class OutboundApiIT : AbstractPostgresIntegrationTest() {
      * 인증 선택 — 브라우저·커스텀탭이 여는 경로라 Authorization 을 못 싣는다.
      * 익명이어도 302 는 나가고, 클릭은 계정 없이(null) 남는다.
      */
+    /** 파기된 계정의 토큰이 아직 살아 있으면 계정 FK 에 걸린다 — 행째 잃지 않고 익명으로 남긴다(click_id = 수수료 귀속 키). */
+    @Test
+    fun `없는 계정의 유효 토큰도 302 이고 클릭은 익명으로 남는다`() {
+        val before = clicks.findAll().count { it.accountId == null }
+        val ghost = accessTokenIssuer.issue(UUID.randomUUID().toString()).value
+
+        get("/api/v1/stays/STUB:jeju-001/outbound?adults=2", ghost).statusCode.value() shouldBe 302
+
+        clicks.findAll().count { it.accountId == null } shouldBe before + 1
+    }
+
     @Test
     fun `무토큰도 302 — 익명 클릭이 남는다`() {
         val before = clicks.findAll().count { it.accountId == null }
@@ -117,18 +129,24 @@ class OutboundApiIT : AbstractPostgresIntegrationTest() {
     }
 
     /**
-     * 쓰레기 파라미터(음수 인원)는 DB CHECK 가 행째 거르고, fail-open 이라 302 는 그대로 나간다.
-     * 이 테스트가 지키는 것은 둘의 **결합**이다 — CHECK 만 있고 fail-open 이 없으면 사용자가
-     * 500 을 보고, fail-open 만 있으면 협상 지표에 음수 인원이 쌓인다.
+     * 쓰레기 파라미터(0·음수 인원, 역전·같은 날 날짜)는 **그 값만 비우고** 클릭은 남는다. 예전에는 DB CHECK 가 행째 걸러
+     * 302 만 나가고 행이 없었다(퍼징 2026-12-23) — click_id 가 OTA 로 나가는 수수료 귀속 키라 전환이 붙을 곳이 사라진다.
+     * 협상 지표에 쓰레기값이 쌓이지 않는 것은 그대로다(비운 값은 null = "안 보냈다").
      */
     @Test
-    fun `음수 인원은 클릭만 버려지고 302 는 산다`() {
+    fun `쓰레기 인원·날짜는 그 값만 비우고 클릭은 남는다 — 302 도 산다`() {
         val (accountId, token) = newAccount()
+        val stay = "/api/v1/stays/STUB:jeju-001/outbound"
 
-        val res = get("/api/v1/stays/STUB:jeju-001/outbound?adults=-1", token)
+        for (path in listOf(
+            "$stay?adults=-1", "$stay?adults=0", "$stay?checkin=2026-10-03&checkout=2026-10-01",
+            "$stay?checkin=2026-10-03&checkout=2026-10-03&adults=2", "/api/v1/stays/browse/outbound?region=포항&regionCode=47110&adults=0",
+        )) withClue(path) { get(path, token).statusCode.value() shouldBe 302 }
 
-        res.statusCode.value() shouldBe 302
-        clicks.findAll().count { it.accountId == accountId } shouldBe 0
+        val mine = clicks.findAll().filter { it.accountId == accountId }
+        mine.size shouldBe 5
+        mine.mapNotNull { it.adults } shouldBe listOf(2)
+        mine.all { it.checkIn == null && it.checkOut == null } shouldBe true
     }
 
     /** 리터럴 경로 형제들이 계속 사는지 — `/{stayId}/outbound` 추가가 기존 라우팅을 삼키지 않는다. */

@@ -413,7 +413,10 @@ describe('도우미 시트 · 429 (TRIP-1514 AC-2 · TRIP-1409)', () => {
 
     // 막힘이 풀리면(Retry-After) 안내가 사라지고 보내기가 다시 열린다
     await waitFor(
-      () => expect(screen.queryByTestId('assistant-rate-limited')).toBeNull(),
+      () =>
+        expect(
+          screen.queryByTestId('assistant-rate-limited')
+        ).not.toBeOnTheScreen(),
       RATE_LIMIT_WAIT
     );
     await act(async () => {
@@ -581,7 +584,9 @@ describe('도우미 시트 · 이력 — 이전 대화 목록 실패 (TRIP-1757)
     expect(screen.getByTestId(RETRY)).toBeDisabled();
 
     await act(async () => held.release());
-    await waitFor(() => expect(screen.queryByTestId(ERROR)).toBeNull());
+    await waitFor(() =>
+      expect(screen.queryByTestId(ERROR)).not.toBeOnTheScreen()
+    );
     expect(
       screen.getByTestId(`assistant-history-session-${OTHER}`)
     ).toBeOnTheScreen();

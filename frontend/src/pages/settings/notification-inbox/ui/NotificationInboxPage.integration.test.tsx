@@ -575,7 +575,9 @@ describe('AC-12·13 · 성공 — read-all 1회, 응답 뒤 재조회, 버튼·d
     fireEvent.press(screen.getByTestId(MARK_ALL));
 
     await waitFor(() => expect(listGets()).toBe(2));
-    await waitFor(() => expect(screen.queryByTestId(MARK_ALL)).toBeNull());
+    await waitFor(() =>
+      expect(screen.queryByTestId(MARK_ALL)).not.toBeOnTheScreen()
+    );
 
     // 한 번에 — read-all 1회, 건별 호출 0회.
     expect(readAllPosts).toBe(1);
@@ -609,7 +611,9 @@ describe('AC-12·13 · 성공 — read-all 1회, 응답 뒤 재조회, 버튼·d
     });
 
     await waitFor(() => expect(listGets()).toBe(2));
-    await waitFor(() => expect(screen.queryByTestId(MARK_ALL)).toBeNull());
+    await waitFor(() =>
+      expect(screen.queryByTestId(MARK_ALL)).not.toBeOnTheScreen()
+    );
   });
 });
 
@@ -656,13 +660,15 @@ describe('AC-14 · 실패 — 재조회하고 안내를 보인다', () => {
 
     // 응답 전인데도 안내가 걷혔다(press 때 걷힘).
     await waitFor(() =>
-      expect(screen.queryByTestId(MARK_ALL_ERROR)).toBeNull()
+      expect(screen.queryByTestId(MARK_ALL_ERROR)).not.toBeOnTheScreen()
     );
 
     await act(async () => {
       retry.release();
     });
-    await waitFor(() => expect(screen.queryByTestId(MARK_ALL)).toBeNull());
+    await waitFor(() =>
+      expect(screen.queryByTestId(MARK_ALL)).not.toBeOnTheScreen()
+    );
     expect(screen.queryByTestId(MARK_ALL_ERROR)).toBeNull();
     expect(readAllPosts).toBe(2);
   });
@@ -684,7 +690,9 @@ describe('AC-15 · 진행 중 비활성 — 응답 전 다시 눌러도 read-all
     await act(async () => {
       gate.release();
     });
-    await waitFor(() => expect(screen.queryByTestId(MARK_ALL)).toBeNull());
+    await waitFor(() =>
+      expect(screen.queryByTestId(MARK_ALL)).not.toBeOnTheScreen()
+    );
     expect(readAllPosts).toBe(1);
   });
 
@@ -706,7 +714,9 @@ describe('AC-15 · 진행 중 비활성 — 응답 전 다시 눌러도 read-all
     await act(async () => {
       refetchGate?.release();
     });
-    await waitFor(() => expect(screen.queryByTestId(MARK_ALL)).toBeNull());
+    await waitFor(() =>
+      expect(screen.queryByTestId(MARK_ALL)).not.toBeOnTheScreen()
+    );
     expect(readAllPosts).toBe(1);
   });
 });
@@ -841,7 +851,7 @@ describe('개별 읽음 — 누른 알림 하나를 읽음 요청하고, 응답 
 
       // 단언
       await waitFor(() => expect(listGets()).toBe(2));
-      await waitFor(() => expect(dotIn(SUMMARY_TITLE)).toBeNull());
+      await waitFor(() => expect(dotIn(SUMMARY_TITLE)).not.toBeOnTheScreen());
       expect(screen.queryAllByTestId(UNREAD_DOT)).toHaveLength(4);
       expect(dotIn(REFLECT_TITLE)).toBeOnTheScreen();
       expect(screen.queryAllByTestId('notification-inbox-row')).toHaveLength(6);
@@ -945,7 +955,7 @@ describe('개별 읽음 — 누른 알림 하나를 읽음 요청하고, 응답 
 
       // 단언 2
       await waitFor(() => expect(listGets()).toBe(2));
-      await waitFor(() => expect(dotIn(SUMMARY_TITLE)).toBeNull());
+      await waitFor(() => expect(dotIn(SUMMARY_TITLE)).not.toBeOnTheScreen());
     });
   });
 
@@ -1094,7 +1104,7 @@ describe('개별 읽음 — 누른 알림 하나를 읽음 요청하고, 응답 
 
       // 단언 — staleTime 30초가 남았는데도 다시 받는다(표식 때문). 새 목록에선 그 행의 점이 없다.
       await waitFor(() => expect(listGets()).toBe(2));
-      await waitFor(() => expect(dotIn(SUMMARY_TITLE)).toBeNull());
+      await waitFor(() => expect(dotIn(SUMMARY_TITLE)).not.toBeOnTheScreen());
       expect(screen.queryAllByTestId(ROW)).toHaveLength(6);
     });
 

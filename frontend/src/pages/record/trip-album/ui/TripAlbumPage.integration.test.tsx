@@ -667,7 +667,9 @@ describe('🔴 TRIP-1803 · 못 푼 사진 안내와 복귀', () => {
     expect(
       await screen.findByTestId('trip-album-photo-meta-gone-b0')
     ).toBeOnTheScreen();
-    await waitFor(() => expect(screen.queryByTestId(SETTINGS)).toBeNull());
+    await waitFor(() =>
+      expect(screen.queryByTestId(SETTINGS)).not.toBeOnTheScreen()
+    );
     expect(screen.queryByTestId(UNRESOLVED)).toBeNull();
     expect(calls('gone-b0')).toBe(2);
     expect(calls('a0')).toBe(1);

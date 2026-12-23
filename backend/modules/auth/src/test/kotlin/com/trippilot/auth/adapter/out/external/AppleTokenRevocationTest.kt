@@ -146,6 +146,22 @@ class AppleTokenRevocationTest : StringSpec({
         h.server.verify()
     }
 
+    "revoke 는 Apple 만이다 — 다른 제공자 토큰은 보내기 전에 막는다" {
+        val h = revokeHarness()
+        h.server.expect(never(), requestTo(REVOKE_REVOKE_URI))
+
+        shouldThrow<IllegalArgumentException> { h.client.revoke(Provider.KAKAO, "kakao-token") }
+        h.server.verify()
+    }
+
+    "revoke 설정이 없으면 서명 전에 '설정 없음'으로 던진다 — p8 파싱 오류로 원인이 흐려지지 않게" {
+        val h = revokeHarness(privateKey = "")
+        h.server.expect(never(), requestTo(REVOKE_REVOKE_URI))
+
+        shouldThrow<IllegalStateException> { h.client.revoke(Provider.APPLE, "apple-refresh") }.message shouldBe "Apple revoke 설정(Team ID·Key ID·p8)이 없습니다."
+        h.server.verify()
+    }
+
     "Apple revoke 가 5xx 면 예외다 — 스위프가 잡아 재시도로 남긴다" {
         val h = revokeHarness()
         h.server.expect(requestTo(REVOKE_REVOKE_URI)).andRespond(withServerError())

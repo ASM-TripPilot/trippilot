@@ -2102,7 +2102,9 @@ describe('상태·예외 배선 (S-1~S-12)', () => {
 
       // 가짜 타이머를 들이면 이 칸의 상태 판정 전체가 타이밍 의존이 된다 — 조작이 지운다.
       await waitFor(() =>
-        expect(screen.queryByTestId('explore-places-saveerror')).toBeNull()
+        expect(
+          screen.queryByTestId('explore-places-saveerror')
+        ).not.toBeOnTheScreen()
       );
       // 긍정 짝 — 화면이 통째로 죽어서 "없음"이 된 게 아니다. 검색은 서버가 하므로(q=광안, TRIP-502)
       // 새 조회가 해소되면 p2 만 남는다(클라 즉시 필터 아님 — waitFor 로 서버 응답을 기다린다).

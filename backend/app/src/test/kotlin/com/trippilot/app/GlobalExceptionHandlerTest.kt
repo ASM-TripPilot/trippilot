@@ -2,14 +2,22 @@ package com.trippilot.app
 
 import com.fasterxml.jackson.databind.ObjectMapper
 import com.trippilot.app.web.CorrelationIdFilter
+import com.trippilot.archive.api.VisitConflictState
+import com.trippilot.core.error.AgeRequirementNotMet
+import com.trippilot.core.error.AuthenticationRequired
 import com.trippilot.app.web.error.GlobalExceptionHandler
 import com.trippilot.core.error.ConflictDetected
+import com.trippilot.core.error.DomainException
 import com.trippilot.core.error.ErrorCode
 import com.trippilot.core.error.FieldError
+import com.trippilot.core.error.ModerationUnavailable
+import com.trippilot.core.error.PermissionDenied
+import com.trippilot.core.error.ProviderNotSupported
 import com.trippilot.core.error.RateLimited
 import com.trippilot.core.error.ResourceNotFound
 import com.trippilot.core.error.UpstreamUnavailable
 import com.trippilot.core.error.ValidationFailed
+import io.kotest.assertions.withClue
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.string.shouldContain
 import io.kotest.matchers.string.shouldNotContain
@@ -32,6 +40,7 @@ import ch.qos.logback.core.read.ListAppender
 import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.nulls.shouldBeNull
 import java.io.IOException
+import java.time.Instant
 
 class GlobalExceptionHandlerTest {
 
@@ -48,6 +57,32 @@ class GlobalExceptionHandlerTest {
         res.statusCode.value() shouldBe 404
         res.body!!.error.code shouldBe "RESOURCE_NOT_FOUND"
         res.body!!.error.traceId shouldBe "trace-1"
+    }
+
+    /**
+     * 앱은 **상태 코드로** 재로그인(401)·재시도(503)·안내(403·422)를 가른다. 그런데 401·422·403·503(검증) 분기는
+     * 조건을 거짓으로 바꿔도(다음 분기로 새도) 아무 테스트도 안 깨졌다(뮤테이션 2026-12-23) — 값을 본 테스트가 없었다.
+     * 하위 타입 전부를 표로 돈다. 새 하위 타입이 표에 없으면 첫 단정이 깨진다.
+     */
+    @Test
+    fun `도메인 예외 하위 타입마다 HTTP 상태가 정해져 있다`() {
+        val table: List<Pair<DomainException, Int>> = listOf(
+            AuthenticationRequired() to 401,
+            AgeRequirementNotMet() to 422,
+            PermissionDenied() to 403,
+            ResourceNotFound() to 404,
+            ValidationFailed(emptyList()) to 400,
+            ConflictDetected() to 409,
+            UpstreamUnavailable(source = "X", fallbackApplied = false) to 503,
+            ModerationUnavailable() to 503,
+            RateLimited(1) to 429,
+            ProviderNotSupported("준비 중") to 501,
+        )
+        table.map { it.first::class }.toSet() shouldBe DomainException::class.sealedSubclasses.toSet()
+
+        for ((ex, status) in table) withClue(ex::class.simpleName) {
+            handler.handleDomain(ex).statusCode.value() shouldBe status
+        }
     }
 
     @Test
@@ -178,6 +213,27 @@ class GlobalExceptionHandlerTest {
         res.statusCode shouldBe HttpStatus.CONFLICT
         res.body!!.error.code shouldBe "GENERATION_IN_PROGRESS"
         res.body!!.error.activeTripId shouldBe running.toString()
+    }
+
+    /**
+     * 계약 필드(`existingProvider`·`activeTripId`·`activeSessionId`·방문 상태)는 **자기 errorCode 에서만** 꺼낸다.
+     * `current` 는 `Any?` 라 다른 코드의 409 도 UUID·목록을 싣는다 — 게이트가 빠지면 그 값이 계약 밖 필드로 새어 나간다.
+     * 모든 코드 × `current` 모양 전부를 돈다.
+     */
+    @Test
+    fun `계약 필드는 자기 errorCode 의 409 에서만 실린다 — 다른 코드가 같은 모양의 current 를 실어도 비어 있다`() {
+        val id = UUID.randomUUID()
+        val visit = VisitConflictState(UUID.randomUUID(), Instant.parse("2026-08-01T00:00:00Z"))
+        val visitCodes = setOf(ErrorCode.VISIT_ALREADY_RECORDED, ErrorCode.VISIT_CONFLICT)
+
+        for (code in ErrorCode.entries) for (current in listOf<Any>(id, listOf("GOOGLE"), visit)) withClue("$code · ${current::class.simpleName}") {
+            val body = handler.handleDomain(ConflictDetected(current = current, errorCode = code)).body!!.error
+
+            body.existingProvider shouldBe (if (code == ErrorCode.SOCIAL_EMAIL_CONFLICT && current is List<*>) "google" else null)
+            body.activeTripId shouldBe (if (code == ErrorCode.GENERATION_IN_PROGRESS && current == id) id.toString() else null)
+            body.activeSessionId shouldBe (if (code == ErrorCode.GENERATION_SUPERSEDED && current == id) id.toString() else null)
+            body.visitCheckId shouldBe (if (code in visitCodes && current == visit) visit.visitCheckId.toString() else null)
+        }
     }
 
     /** 다른 409 의 응답 모양은 바뀌지 않는다 — 필드가 아예 안 실린다. */

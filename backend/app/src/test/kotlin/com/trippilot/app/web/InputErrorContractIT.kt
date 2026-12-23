@@ -231,6 +231,22 @@ class InputErrorContractIT : AbstractPostgresIntegrationTest() {
         parse(res.body())["error"]["code"].asText() shouldBe "VALIDATION_ERROR"
     }
 
+    /** 실측(수정 전, 퍼징 2026-12-23): Kotlin 모듈이 `List<Item>` 의 원소 null 을 막지 않아 둘 다 NPE 500 이었다. */
+    @Test
+    fun `배열 원소가 null 이면 500 이 아니라 400 이다`() {
+        val token = newToken()
+        val tripId = send(HttpMethod.POST, "/api/v1/trips", trip(""), token).second["tripId"].asText()
+
+        for ((path, body) in listOf(
+            "/api/v1/me/consents" to """{"consents":[null]}""",
+            "/api/v1/trips/$tripId/stay-recommendations" to """{"candidates":[null]}""",
+        )) withClue(path) {
+            val (status, res) = send(HttpMethod.POST, path, body, token)
+            status shouldBe 400
+            res["error"]["code"].asText() shouldBe "VALIDATION_ERROR"
+        }
+    }
+
     // ── 목적지 수 상한 10(2026-12-14) — 0박 목적지는 Σ박수에 안 걸려 개수가 무제한이었다 ──────────────────
 
     /** [n] 곳짜리 여행 본문. 첫 목적지만 2박, 나머지는 0박이라 Σ박수(2) 검사는 늘 통과한다. */
