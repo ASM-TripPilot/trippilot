@@ -4,16 +4,16 @@ name: security-scan
 # 상태 None) 여기서 직접 본다. 대상은 운영에 나가는 세 가지다:
 #   backend — 빌드한 bootJar(Gradle 은 잠금 파일이 없어 jar 안의 실제 라이브러리를 본다)
 #   ai      — uv.lock
-#   gateway — Helm values 에 고정한 nginx 이미지 태그
+#   gateway — VM compose 에 고정한 nginx 이미지 태그(운영이 실제로 도는 것 — EKS 차트 values 는 퇴역)
 # CRITICAL(수정판이 있는 것)이면 잡을 실패시키고, HIGH 는 표로만 남긴다. frontend 는 frontend-ci 소관이라 넣지 않았다.
 # Trivy 는 액션 대신 태그 고정 공식 이미지로 돌린다 — 서드파티 액션 태그가 바꿔치기된 전례가 있다.
 on:
   pull_request:
     branches: [develop, main]
-    paths: ['backend/gradle/**', 'backend/**/build.gradle.kts', 'ai/uv.lock', 'deploy/eks/chart/values.yaml', '.github/workflows/security-scan.yml']
+    paths: ['backend/gradle/**', 'backend/**/build.gradle.kts', 'ai/uv.lock', 'deploy/vm/docker-compose.yml', '.github/workflows/security-scan.yml']
   push:
     branches: [develop]
-    paths: ['backend/gradle/**', 'backend/**/build.gradle.kts', 'ai/uv.lock', 'deploy/eks/chart/values.yaml', '.github/workflows/security-scan.yml']
+    paths: ['backend/gradle/**', 'backend/**/build.gradle.kts', 'ai/uv.lock', 'deploy/vm/docker-compose.yml', '.github/workflows/security-scan.yml']
   schedule:
     - cron: '0 0 * * 1'  # 월 09:00 KST — 코드가 그대로여도 새 CVE 가 나온다
   workflow_dispatch:
@@ -41,13 +41,7 @@ jobs:
       - name: Trivy — CRITICAL 이면 실패, HIGH 는 표로
         run: |
           set -u
-          gateway_image="$(python3 - <<'EOF'
-          import re
-          v = open("deploy/eks/chart/values.yaml").read()
-          m = re.search(r"gateway:\s*\n\s*repository:\s*(\S+)\s*\n\s*tag:\s*(\S+)", v)
-          print(f"{m.group(1)}:{m.group(2)}")
-          EOF
-          )"
+          gateway_image="$(awk '$1 == "image:" && $2 ~ /nginx-unprivileged/ {print $2}' deploy/vm/docker-compose.yml)"
           jar="$(ls backend/app/build/libs/*.jar | grep -v plain | head -1)"
           run() { docker run --rm -v "$PWD:/src" -w /src -v trivy-cache:/root/.cache "$TRIVY" "$@" --scanners vuln --ignore-unfixed --no-progress; }
           status=0
