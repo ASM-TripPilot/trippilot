@@ -76,7 +76,7 @@ class MustVisitApiIT : AbstractPostgresIntegrationTest() {
         val (rc, mv) = call(HttpMethod.POST, "/api/v1/trips/$trip/must-visits", token, """{"poiId":"$poi","type":"ANYTIME","dwellMin":90}""")
         rc shouldBe 201
         mv["sourcePoiId"].asText() shouldBe poi
-        mv["poiSnapshotId"].asText().isNotBlank() shouldBe true
+        mv["poiSnapshotId"].textValue().isNullOrBlank() shouldBe false
 
         call(HttpMethod.GET, "/api/v1/trips/$trip/must-visits", token).second.size() shouldBe 1
     }

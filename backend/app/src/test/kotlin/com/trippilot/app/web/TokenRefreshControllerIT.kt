@@ -76,8 +76,8 @@ class TokenRefreshControllerIT : AbstractPostgresIntegrationTest() {
         val (status, body) = post("/api/v1/auth/token/refresh", """{"refreshToken":"$refreshToken"}""")
 
         status shouldBe 200
-        body["accessToken"].asText().shouldNotBeBlank()
-        body["refreshToken"].asText().shouldNotBeBlank()
+        body["accessToken"].textValue().shouldNotBeBlank()
+        body["refreshToken"].textValue().shouldNotBeBlank()
         body["refreshToken"].asText() shouldNotBe refreshToken // 회전됨
     }
 

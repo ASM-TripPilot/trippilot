@@ -99,7 +99,7 @@ class TripEndSweeperIT : AbstractPostgresIntegrationTest() {
         endedAt(tripId) shouldNotBe null
         val payload = mapper.readTree(endedEvents(tripId).single()["payload"] as String)
         payload["tripId"].asText() shouldBe tripId.toString()
-        payload["endedAt"].asText().shouldNotBeBlank()
+        payload["endedAt"].textValue().shouldNotBeBlank()
     }
 
     @Test

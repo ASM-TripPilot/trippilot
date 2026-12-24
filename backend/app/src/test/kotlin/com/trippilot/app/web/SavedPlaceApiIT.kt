@@ -68,7 +68,7 @@ class SavedPlaceApiIT : AbstractPostgresIntegrationTest() {
         val (rc, saved) = call(HttpMethod.POST, "/api/v1/saved-places", token, """{"poiId":"$poiId"}""")
         rc shouldBe 201
         saved["place"]["poiId"].asText() shouldBe poiId
-        saved["place"]["nameKo"].asText().isNotBlank() shouldBe true
+        saved["place"]["nameKo"].textValue().isNullOrBlank() shouldBe false
 
         val list = call(HttpMethod.GET, "/api/v1/saved-places", token).second
         (0 until list.size()).any { list[it]["place"]["poiId"].asText() == poiId } shouldBe true

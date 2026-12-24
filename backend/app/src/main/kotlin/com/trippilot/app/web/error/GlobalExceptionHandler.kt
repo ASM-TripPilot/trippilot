@@ -15,6 +15,7 @@ import com.trippilot.core.error.RateLimited
 import com.trippilot.core.error.ResourceNotFound
 import com.trippilot.core.error.UpstreamUnavailable
 import com.trippilot.core.error.ValidationFailed
+import org.apache.tomcat.util.http.InvalidParameterException
 import org.slf4j.LoggerFactory
 import org.slf4j.MDC
 import org.springframework.http.HttpHeaders
@@ -27,6 +28,7 @@ import org.springframework.web.HttpMediaTypeNotAcceptableException
 import org.springframework.web.HttpMediaTypeNotSupportedException
 import org.springframework.web.HttpRequestMethodNotSupportedException
 import org.springframework.web.bind.MethodArgumentNotValidException
+import org.springframework.web.bind.MissingPathVariableException
 import org.springframework.web.bind.MissingServletRequestParameterException
 import org.springframework.web.bind.annotation.ExceptionHandler
 import org.springframework.web.bind.annotation.RestControllerAdvice
@@ -125,6 +127,40 @@ class GlobalExceptionHandler {
                 ErrorCode.VALIDATION_ERROR.name, "입력값이 유효하지 않습니다.", traceId(),
                 listOf(ErrorResponse.Field(ex.name, "형식이 올바르지 않습니다")),
             ),
+        )
+        return envelope(HttpStatus.BAD_REQUEST).body(body)
+    }
+
+    /**
+     * 경로변수가 **변환 뒤** 비었다(공백 `%20` 등) → 400. [handleTypeMismatch] 와 같은 갈래다 — 공백은 UUID·enum 변환이
+     * 실패하지 않고 null 을 내서 타입 불일치가 아니라 이 예외로 왔고, 500 이었다(퍼징 2026-12-23: `/trips/%20`,
+     * `/me/notification-settings/%20`). 변환 전부터 없는 것은 매핑과 시그니처가 어긋난 우리 버그라 그대로 500 이다.
+     */
+    @ExceptionHandler(MissingPathVariableException::class)
+    fun handleMissingPathVariable(ex: MissingPathVariableException): ResponseEntity<ErrorResponse>? {
+        if (!ex.isMissingAfterConversion) return handleUnexpected(ex)
+        log.warn("경로변수 변환 결과가 비었습니다: {}", ex.variableName)
+        val body = ErrorResponse(
+            ErrorResponse.Body(
+                ErrorCode.VALIDATION_ERROR.name, "입력값이 유효하지 않습니다.", traceId(),
+                listOf(ErrorResponse.Field(ex.variableName, "형식이 올바르지 않습니다")),
+            ),
+        )
+        return envelope(HttpStatus.BAD_REQUEST).body(body)
+    }
+
+    /**
+     * Tomcat 이 질의 문자열을 해석하지 못했다(이름이 빈 `?=x` 등) → 400.
+     *
+     * Tomcat 11 은 파라미터를 처음 읽는 순간 해석 실패를 이 예외로 던진다. 우리 쪽 첫 읽기가 `WebConfig` 의 NUL 검사
+     * 인터셉터(`parameterMap`)라 어느 경로든 여기로 오고, 이 핸들러가 없으면 `Exception` 갈래로 500 + ERROR 였다 —
+     * 공개 경로(`/terms`)에서도 인증 없이 났다(퍼징 2026-12-23). 메시지에 원문 조각이 실려 있어 싣지 않는다(SECURITY-15).
+     */
+    @ExceptionHandler(InvalidParameterException::class)
+    fun handleInvalidParameter(ex: InvalidParameterException): ResponseEntity<ErrorResponse> {
+        log.warn("질의 문자열을 해석할 수 없습니다 — 원문은 싣지 않습니다")
+        val body = ErrorResponse(
+            ErrorResponse.Body(ErrorCode.VALIDATION_ERROR.name, "요청 파라미터를 해석할 수 없습니다.", traceId(), null),
         )
         return envelope(HttpStatus.BAD_REQUEST).body(body)
     }

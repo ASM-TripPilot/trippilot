@@ -78,7 +78,7 @@ class AccountDeletionApiIT : AbstractPostgresIntegrationTest() {
 
         val (status, body) = call(HttpMethod.POST, "/api/v1/me/deletion", access)
         status shouldBe 200
-        body["purgeAt"].asText().shouldNotBeBlank()
+        body["purgeAt"].textValue().shouldNotBeBlank()
         body["cascadeSummary"]["legallyRetained"].map { it.asText() } shouldBe listOf("CONSENT_RECORD", "LOCATION_LEGAL_LOG")
 
         // 세션 폐기 — 리프레시 토큰으로 갱신 시 401
