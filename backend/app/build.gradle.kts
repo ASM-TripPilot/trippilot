@@ -10,6 +10,8 @@ plugins {
 
 // Boot 4.0.11 BOM 의 kafka-clients 4.1.2 에 CRITICAL CVE 셋(2026-110985·111108·111115)이 있고 4.1.x 수정판은 없다.
 // 셋 다 고친 가장 가까운 판으로 올린다. Boot 4.0.x BOM 이 4.2.2 이상을 관리하게 되면 이 줄을 지운다.
+// app 전용이다 — io.spring.dependency-management 플러그인에서만 먹고, 다른 모듈은 platform(BOM) 이라 무시한다.
+// Kafka 의존을 다른 모듈로 옮기면 4.1.2 로 돌아간다.
 extra["kafka.version"] = "4.2.2"
 
 dependencies {
