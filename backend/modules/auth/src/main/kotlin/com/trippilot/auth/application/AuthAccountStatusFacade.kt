@@ -3,6 +3,7 @@ package com.trippilot.auth.application
 import com.trippilot.auth.api.AccountStatusFacade
 import com.trippilot.auth.domain.AccountId
 import com.trippilot.auth.domain.AccountStatus
+import com.trippilot.auth.domain.SanctionStatus
 import com.trippilot.auth.domain.port.AccountRepository
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
@@ -15,4 +16,8 @@ class AuthAccountStatusFacade(private val accounts: AccountRepository) : Account
     @Transactional(readOnly = true)
     override fun isDeletionPending(accountId: UUID): Boolean =
         accounts.findById(AccountId(accountId))?.status == AccountStatus.DELETION_PENDING
+
+    @Transactional(readOnly = true)
+    override fun isFullySuspended(accountId: UUID): Boolean =
+        accounts.findById(AccountId(accountId))?.sanctionStatus == SanctionStatus.FULLY_SUSPENDED
 }

@@ -88,7 +88,7 @@ class PlaceApiIT : AbstractPostgresIntegrationTest() {
         val (status, body) = call("/api/v1/places?region=제주", newToken())
         status shouldBe 200
         body.names().contains("성산일출봉") shouldBe true
-        (0 until body["items"].size()).all { body["items"][it]["category"].asText().isNotBlank() } shouldBe true
+        (0 until body["items"].size()).all { !body["items"][it]["category"].textValue().isNullOrBlank() } shouldBe true
     }
 
     @Test

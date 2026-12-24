@@ -845,7 +845,9 @@ describe('삭제 게이트·상태기·닉네임·내보내기 (옛 .test)', () 
 
       await waitFor(() => expect(mockShareAsync).toHaveBeenCalledTimes(2));
       await waitFor(() =>
-        expect(screen.queryByTestId('settings-export-error')).toBeNull()
+        expect(
+          screen.queryByTestId('settings-export-error')
+        ).not.toBeOnTheScreen()
       );
     });
 

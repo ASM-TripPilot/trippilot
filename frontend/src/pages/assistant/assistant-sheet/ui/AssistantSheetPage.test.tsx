@@ -506,7 +506,9 @@ describe('AssistantSheetPage · 제안 적용 (TRIP-1324)', () => {
       fireEvent.press(apply);
     });
     await waitFor(() =>
-      expect(screen.queryByTestId('assistant-proposal-apply')).toBeNull()
+      expect(
+        screen.queryByTestId('assistant-proposal-apply')
+      ).not.toBeOnTheScreen()
     );
     expect(fake.calls.applyProposal).toBe(1);
   });

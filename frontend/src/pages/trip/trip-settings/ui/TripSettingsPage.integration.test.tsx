@@ -1799,7 +1799,7 @@ describe('N · 저장 409 가르기 (AC-5)', () => {
 
     confirmLength();
 
-    await waitFor(() => expect(lengthDialog()).toBeNull());
+    await waitFor(() => expect(lengthDialog()).not.toBeOnTheScreen());
     expect(routerSpies.replace).not.toHaveBeenCalled();
     expect(screen.getByTestId('trip-settings-period-notice')).toHaveTextContent(
       '여행이 시작돼 기간을 바꾸지 못했어요'

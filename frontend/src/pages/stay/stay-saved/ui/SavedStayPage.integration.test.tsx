@@ -377,7 +377,9 @@ describe('RM · 하트로 저장을 푼다 (D1~D5 · 01b Q3·Q5 · INV-4)', () =
 
   async function waitGone(id: string): Promise<void> {
     await waitFor(() =>
-      expect(screen.queryByTestId(`saved-stay-card-${id}`)).toBeNull()
+      expect(
+        screen.queryByTestId(`saved-stay-card-${id}`)
+      ).not.toBeOnTheScreen()
     );
   }
 

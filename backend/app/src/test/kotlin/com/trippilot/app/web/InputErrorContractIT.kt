@@ -98,7 +98,7 @@ class InputErrorContractIT : AbstractPostgresIntegrationTest() {
         // 어느 파라미터가 문제인지 알려야 클라이언트가 고칠 수 있다.
         body["error"]["fields"][0]["field"].asText() shouldBe "tripId"
         // ADR-0011 — 봉투는 어떤 갈래로 가든 지킨다.
-        body["error"]["traceId"].asText().shouldNotBeBlank()
+        body["error"]["traceId"].textValue().shouldNotBeBlank()
     }
 
     @Test
@@ -172,7 +172,7 @@ class InputErrorContractIT : AbstractPostgresIntegrationTest() {
         res.statusCode.value() shouldBe 405
         (HttpMethod.POST in res.headers.allow) shouldBe true
         body["error"]["code"].asText() shouldBe "VALIDATION_ERROR"
-        body["error"]["traceId"].asText().shouldNotBeBlank()
+        body["error"]["traceId"].textValue().shouldNotBeBlank()
     }
 
     /** `/reflections/{dayDate}` 는 POST·PUT 만 있어, GET 은 값이 무엇이든 날짜를 해석하기 전에 405 다. */
@@ -211,7 +211,7 @@ class InputErrorContractIT : AbstractPostgresIntegrationTest() {
             res.statusCode.value() shouldBe 415
             (MediaType.APPLICATION_JSON in res.headers.accept) shouldBe true
             body["error"]["code"].asText() shouldBe "VALIDATION_ERROR"
-            body["error"]["traceId"].asText().shouldNotBeBlank()
+            body["error"]["traceId"].textValue().shouldNotBeBlank()
         }
     }
 
@@ -229,6 +229,69 @@ class InputErrorContractIT : AbstractPostgresIntegrationTest() {
         res.statusCode() shouldBe 415
         res.headers().firstValue("Accept").orElse("") shouldContain "application/json"
         parse(res.body())["error"]["code"].asText() shouldBe "VALIDATION_ERROR"
+    }
+
+    // ── 퍼징(2026-12-23)이 찾은 전역 500 세 종 — 공개 경로(`/terms`)에서도 인증 없이 나서 누구나 ERROR 로그를 만들 수 있었다 ──
+
+    /** 퍼센트 인코딩·헤더를 손대지 않고 싣는다(JDK 클라이언트). [token] 이 null 이면 인증 없이 보낸다. */
+    private fun jdk(method: String, rawPathAndQuery: String, token: String? = null, contentType: String? = null, body: String = ""): Pair<Int, JsonNode> {
+        val req = java.net.http.HttpRequest.newBuilder(URI.create("http://localhost:$port$rawPathAndQuery"))
+            .apply { token?.let { header("Authorization", "Bearer $it") } }
+            .apply { contentType?.let { header("Content-Type", it) } }
+            .method(method, java.net.http.HttpRequest.BodyPublishers.ofString(body)).build()
+        val res = java.net.http.HttpClient.newHttpClient().send(req, java.net.http.HttpResponse.BodyHandlers.ofString())
+        return res.statusCode() to parse(res.body())
+    }
+
+    /** 실측(수정 전): Tomcat 이 `InvalidParameterException` 을 NUL 검사 인터셉터의 `parameterMap` 읽기에서 던져 500 이었다. */
+    @Test
+    fun `이름이 빈 질의 파라미터는 500 이 아니라 400 이다`() {
+        for ((path, token) in listOf("/api/v1/terms?=false" to null, "/api/v1/terms?a&=1" to null, "/api/v1/trips?=false" to newToken())) {
+            withClue(path) {
+                val (status, body) = jdk("GET", path, token)
+                status shouldBe 400
+                body["error"]["code"].asText() shouldBe "VALIDATION_ERROR"
+                body["error"]["traceId"].textValue().shouldNotBeBlank()
+            }
+        }
+    }
+
+    /** 실측(수정 전): 공백은 변환 결과가 null 이라 타입 불일치가 아니라 `MissingPathVariableException` 으로 와 500 이었다. */
+    @Test
+    fun `경로변수가 공백이면 500 이 아니라 400 이고 어느 변수인지 알린다`() {
+        val token = newToken()
+        val trip = jdk("GET", "/api/v1/trips/%20", token)
+        val kind = jdk("PATCH", "/api/v1/me/notification-settings/%20", token, "application/json", "{}")
+
+        for ((res, field) in listOf(trip to "tripId", kind to "kind")) withClue(field) {
+            res.first shouldBe 400
+            res.second["error"]["code"].asText() shouldBe "VALIDATION_ERROR"
+            res.second["error"]["fields"][0]["field"].asText() shouldBe field
+            res.second["error"]["traceId"].textValue().shouldNotBeBlank()
+        }
+    }
+
+    /** 실측(수정 전): 메서드와 상관없이 `MultipartException`("Failed to parse multipart servlet request")으로 500 이었다. */
+    @Test
+    fun `boundary 없는 multipart Content-Type 도 500 이 아니다`() {
+        jdk("GET", "/api/v1/terms", contentType = "multipart/form-data").first shouldBe 200
+        jdk("POST", "/api/v1/trips", newToken(), "multipart/form-data", "x").first shouldBe 415
+    }
+
+    /** 실측(수정 전, 퍼징 2026-12-23): Kotlin 모듈이 `List<Item>` 의 원소 null 을 막지 않아 둘 다 NPE 500 이었다. */
+    @Test
+    fun `배열 원소가 null 이면 500 이 아니라 400 이다`() {
+        val token = newToken()
+        val tripId = send(HttpMethod.POST, "/api/v1/trips", trip(""), token).second["tripId"].asText()
+
+        for ((path, body) in listOf(
+            "/api/v1/me/consents" to """{"consents":[null]}""",
+            "/api/v1/trips/$tripId/stay-recommendations" to """{"candidates":[null]}""",
+        )) withClue(path) {
+            val (status, res) = send(HttpMethod.POST, path, body, token)
+            status shouldBe 400
+            res["error"]["code"].asText() shouldBe "VALIDATION_ERROR"
+        }
     }
 
     // ── 목적지 수 상한 10(2026-12-14) — 0박 목적지는 Σ박수에 안 걸려 개수가 무제한이었다 ──────────────────
@@ -291,7 +354,7 @@ class InputErrorContractIT : AbstractPostgresIntegrationTest() {
         res.statusCode() shouldBe 406
         res.headers().firstValue("Content-Type").orElse("") shouldContain "application/json"
         parse(res.body())["error"]["code"].asText() shouldBe "VALIDATION_ERROR"
-        parse(res.body())["error"]["traceId"].asText().shouldNotBeBlank()
+        parse(res.body())["error"]["traceId"].textValue().shouldNotBeBlank()
     }
 
     @Test
@@ -320,7 +383,7 @@ class InputErrorContractIT : AbstractPostgresIntegrationTest() {
 
         status shouldBe 400
         body["error"]["code"].asText() shouldBe "VALIDATION_ERROR"
-        body["error"]["traceId"].asText().shouldNotBeBlank()
+        body["error"]["traceId"].textValue().shouldNotBeBlank()
     }
 
     /** `Map` 의 키는 String 역직렬화기를 지나지 않는다 — 값만 보는 방식이면 여기서 샌다. */
@@ -351,7 +414,7 @@ class InputErrorContractIT : AbstractPostgresIntegrationTest() {
 
         status shouldBe 400
         body["error"]["code"].asText() shouldBe "VALIDATION_ERROR"
-        body["error"]["traceId"].asText().shouldNotBeBlank()
+        body["error"]["traceId"].textValue().shouldNotBeBlank()
     }
 
     /**
@@ -364,7 +427,7 @@ class InputErrorContractIT : AbstractPostgresIntegrationTest() {
 
         status shouldBe 400
         body["error"]["code"].asText() shouldBe "VALIDATION_ERROR"
-        body["error"]["traceId"].asText().shouldNotBeBlank()
+        body["error"]["traceId"].textValue().shouldNotBeBlank()
         body.toString().contains("probe") shouldBe false
     }
 
@@ -382,7 +445,7 @@ class InputErrorContractIT : AbstractPostgresIntegrationTest() {
                 withClue(path) {
                     status shouldBe 400
                     body["error"]["code"].asText() shouldBe "VALIDATION_ERROR"
-                    body["error"]["traceId"].asText().shouldNotBeBlank()
+                    body["error"]["traceId"].textValue().shouldNotBeBlank()
                     body.toString().contains("probe") shouldBe false
                 }
             }

@@ -10,7 +10,8 @@
 			request>remote_port delete
 			request>client_ip delete
 			request>headers delete
-			request>uri regexp \?.*$ ""
+			# 아래 API 접근 로그와 같은 uri 필터(푸시 토큰·쿼리스트링).
+			request>uri regexp (?i)^([^?]*?(?:p|%(?:25)*[57]0)(?:u|%(?:25)*[57]5)(?:s|%(?:25)*[57]3)(?:h|%(?:25)*[46]8)(?:-|%(?:25)*2d)(?:t|%(?:25)*[57]4)(?:o|%(?:25)*[46]f)(?:k|%(?:25)*[46]b)(?:e|%(?:25)*[46]5)(?:n|%(?:25)*[46]e)(?:s|%(?:25)*[57]3))[^?]*|\?.*$ $1
 		}
 	}
 }
@@ -31,7 +32,14 @@
 			request>headers delete
 			request>tls delete
 			resp_headers delete
-			request>uri regexp \?.*$ ""
+			# 쿼리스트링을 지우고, 푸시 토큰 해제(DELETE /api/v1/me/push-tokens/{token})는 경로에서 push-tokens 뒤를 지운다 — 처리방침 1.2
+			# "요청 내용은 남기지 않음". 경로 변수 중 개인 식별값은 이것뿐이다(나머지는 UUID·날짜·enum·숙소 ID). caddy 2.10 은 한 필드에
+			# regexp 하나라 둘을 한 식으로 쓴다: 앞 갈래는 $1(push-tokens 까지)만 남기고, 쿼리 갈래는 $1 이 비어 지워진다. caddy 는 날것
+			# URI 를 보므로 느슨하게 잡는다 — 앞은 아무 접두(대소문자·//·/./·절대 URI), push-tokens 는 글자마다 퍼센트 인코딩(겹 인코딩
+			# %25…·대문자 글자 코드 %50ush 포함 — 백엔드는 %70ush-tokens 꼴을 디코딩해 해제까지 한다), 뒤는 구분자(/·;·%2e·%2f·%5c …)를 가리지 않고 쿼리 앞까지.
+			# 그래서 push-tokens 로 시작하는 없는 경로(push-tokensX/…)도 잘리지만 API 에 그런 경로는 없다. 토큰 없는 경로는 쿼리만 지우던
+			# 때와 결과가 같다.
+			request>uri regexp (?i)^([^?]*?(?:p|%(?:25)*[57]0)(?:u|%(?:25)*[57]5)(?:s|%(?:25)*[57]3)(?:h|%(?:25)*[46]8)(?:-|%(?:25)*2d)(?:t|%(?:25)*[57]4)(?:o|%(?:25)*[46]f)(?:k|%(?:25)*[46]b)(?:e|%(?:25)*[46]5)(?:n|%(?:25)*[46]e)(?:s|%(?:25)*[57]3))[^?]*|\?.*$ $1
 		}
 	}
 	reverse_proxy gateway:8080 {
@@ -53,12 +61,17 @@
 	handle @hashed {
 		@exists file
 		header @exists Cache-Control "public, max-age=31536000, immutable"
+		# 해시 자산은 숨김 경로도 그대로 준다 — 번들이 /assets/node_modules/.pnpm/… 의 아이콘을 부른다. hide 를 걸면 그 파일이
+		# 404 가 되는데, 파일은 있으니 위 @exists 가 참이라 404 에 1년 immutable 이 붙는다.
 		file_server
 	}
 	handle {
 		# CloudFront 가 403/404 를 index.html 로 돌려주던 것과 같다.
 		try_files {path} /index.html
-		file_server
+		# 그 밖의 숨김 파일(.git·.env 등)은 어느 깊이든 404 — 썸네일·회사 소개 블록과 같다. 있는 숨김 파일은 index.html 로 대체하지 않고 404.
+		file_server {
+			hide .*
+		}
 		header Cache-Control "no-cache"
 	}
 }
@@ -68,7 +81,9 @@
 {$IMG_HOST} {
 	root * /srv/img
 	header Cache-Control "public, max-age=86400"
-	file_server
+	file_server {
+		hide .*
+	}
 }
 
 # 회사 소개(정적 한 장, deploy/vm/site). 이름은 .env 를 거치지 않는다 — 리허설 이름을 따로 둘 일이 없다.

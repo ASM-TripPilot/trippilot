@@ -13,6 +13,7 @@ import jakarta.persistence.Column
 import jakarta.persistence.Entity
 import jakarta.persistence.Id
 import jakarta.persistence.Table
+import org.hibernate.annotations.ColumnTransformer
 import org.hibernate.annotations.JdbcTypeCode
 import org.hibernate.type.SqlTypes
 import org.springframework.data.domain.PageRequest
@@ -38,7 +39,10 @@ class ItineraryRevisionEntity(
     @Column(name = "summary") var summary: String,
     @Column(name = "detail") var detail: String?,
     // 스냅숏은 Map 으로 jsonb 매핑 — 문자열을 미리 직렬화해 넘기면 이중 인코딩된다.
+    // 최상위가 객체가 아닌 옛 행(`[]`·스칼라·jsonb null)은 **읽는 SQL 에서** `{}` 로 바꾼다 — 그대로면 Hibernate 가 엔티티를 적재하는 순간
+    // 던져, 그 여행의 리비전 목록 전체가 500 이 된다(목록도 엔티티를 읽는다). `{}` 는 `days` 가 없어 복원 불가(409)로 읽힌다(TRIP-1476 과 같은 방식).
     @JdbcTypeCode(SqlTypes.JSON)
+    @ColumnTransformer(read = "CASE WHEN jsonb_typeof(snapshot) = 'object' THEN snapshot ELSE jsonb_build_object() END")
     @Column(name = "snapshot") var snapshot: Map<String, Any>,
     @Column(name = "created_at") var createdAt: Instant,
 )
@@ -119,22 +123,23 @@ class ItineraryRevisionRepositoryAdapter(
     /**
      * 스냅숏은 **복원(파괴적 쓰기)의 입력**이라 부분 파싱을 허용하지 않는다 — 조각 하나라도 못 읽으면
      * 빈 스냅숏을 돌려주고, 서비스가 그것을 "복원 불가"로 막는다(INV-4: 조용히 일부만 적용 금지).
-     * 목록 조회는 이 경로를 타지 않으므로(요약 전용 쿼리) 형태 드리프트가 조회를 막지도 않는다.
+     * 목록 조회는 엔티티를 읽지만 이 해석은 타지 않는다 — 최상위 모양은 읽는 SQL([ItineraryRevisionEntity.snapshot])이 거른다.
+     * 원소는 하나씩 객체인지 본다: `as? List<Map<..>>` 는 타입 소거로 "리스트인가"만 확인해, 객체가 아닌 원소가 다음 줄에서 500 이 됐다.
      */
-    @Suppress("UNCHECKED_CAST")
     private fun Map<String, Any>.toSnapshot(): ItinerarySnapshot {
-        val rawDays = this["days"] as? List<Map<String, Any>> ?: return ItinerarySnapshot(emptyList())
-        val days = rawDays.map { d ->
+        val rawDays = this["days"] as? List<*> ?: return ItinerarySnapshot(emptyList())
+        val days = rawDays.map { raw ->
+            val d = raw as? Map<*, *> ?: return ItinerarySnapshot(emptyList())
             val date = (d["date"] as? String)?.let { runCatching { LocalDate.parse(it) }.getOrNull() }
                 ?: return ItinerarySnapshot(emptyList()) // 하나라도 못 읽으면 전체를 못 읽은 것으로 본다
-            val rawSlots = d["slots"] as? List<Map<String, Any>> ?: return ItinerarySnapshot(emptyList())
-            val slots = rawSlots.map { it.toSlot() ?: return ItinerarySnapshot(emptyList()) }
+            val rawSlots = d["slots"] as? List<*> ?: return ItinerarySnapshot(emptyList())
+            val slots = rawSlots.map { (it as? Map<*, *>)?.toSlot() ?: return ItinerarySnapshot(emptyList()) }
             DaySnapshot(date, slots)
         }
         return ItinerarySnapshot(days)
     }
 
-    private fun Map<String, Any>.toSlot(): SlotSnapshot? {
+    private fun Map<*, *>.toSlot(): SlotSnapshot? {
         val poiId = (this["poiId"] as? String)?.let { runCatching { UUID.fromString(it) }.getOrNull() } ?: return null
         val startAt = (this["startAt"] as? String)?.let { runCatching { LocalTime.parse(it) }.getOrNull() } ?: return null
         val endAt = (this["endAt"] as? String)?.let { runCatching { LocalTime.parse(it) }.getOrNull() } ?: return null

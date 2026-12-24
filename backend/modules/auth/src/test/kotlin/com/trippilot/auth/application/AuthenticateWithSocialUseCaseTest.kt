@@ -30,6 +30,7 @@ import io.kotest.core.spec.style.StringSpec
 import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.collections.shouldHaveSize
 import io.kotest.matchers.shouldBe
+import io.kotest.matchers.collections.shouldContainExactlyInAnyOrder
 import io.kotest.matchers.string.shouldContain
 import java.time.Clock
 import java.time.Duration
@@ -223,6 +224,14 @@ class AuthenticateWithSocialUseCaseTest : StringSpec({
 
         relogin.account.accountId shouldBe created.account.accountId
         relogin.account.socialProviders shouldBe identities.stored.map { it.provider }
+    }
+
+    "연결이 둘인 계정이 그중 하나로 재로그인하면 계정 요약에 둘 다 나온다 — 방금 쓴 제공자 하나가 아니다" {
+        val (useCase, identities, _) = fixture()
+        val created = useCase.authenticate(command) // 카카오로 가입
+        identities.save(SocialIdentity.link(AccountId(created.account.accountId), SocialProfile(Provider.GOOGLE, "google-sub-1", null), clock.instant()))
+
+        useCase.authenticate(command).account.socialProviders shouldContainExactlyInAnyOrder listOf(Provider.KAKAO, Provider.GOOGLE)
     }
 
     "이미 다른 소셜로 가입된 이메일이면 409 ConflictDetected — 어느 provider인지 안내" {
