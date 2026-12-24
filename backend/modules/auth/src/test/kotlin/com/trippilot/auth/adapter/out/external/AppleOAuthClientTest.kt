@@ -16,6 +16,8 @@ import com.trippilot.core.error.UpstreamUnavailable
 import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.assertions.withClue
 import io.kotest.core.spec.style.StringSpec
+import io.kotest.matchers.ints.shouldBeGreaterThanOrEqual
+import io.kotest.matchers.ints.shouldBeLessThanOrEqual
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.string.shouldNotContain
 import io.kotest.property.Arb
@@ -33,6 +35,7 @@ import org.springframework.web.client.RestClient
 import org.springframework.web.client.RestTemplate
 import java.time.Instant
 import java.util.Date
+import java.util.concurrent.atomic.AtomicInteger
 
 /**
  * Apple 은 userinfo 가 없어 **우리가 서명을 검증한다** — 그래서 이 테스트가 재는 것은 파싱이 아니라 **차단**이다.
@@ -108,6 +111,28 @@ class AppleOAuthClientTest : StringSpec({
             adapter.authenticateWithAccessToken(Provider.APPLE, appleIdToken())
         }
         ex.source shouldBe Provider.APPLE.name
+    }
+
+    "모르는 kid 를 쏟아부어도 Apple JWKS 조회는 토큰 수만큼 늘지 않고, 아는 kid 는 그대로 통과한다 (TRIP-934)" {
+        // 수정 전: 모르는 kid 하나마다 캐시를 뚫고 Apple 에 GET 이 나갔다 — 50개면 51번(첫 적재 + 50).
+        val fetches = AtomicInteger()
+        val client = appleClient(fetches = fetches)
+        val stranger = RSAKeyGenerator(2048).generate()
+
+        val outcomes = (0 until 50).map { i ->
+            shouldThrow<RuntimeException> {
+                client.fetchProfileByAccessToken(appleIdToken(key = RSAKey.Builder(stranger).keyID("unknown-$i").build()))
+            }::class
+        }
+
+        fetches.get() shouldBeLessThanOrEqual 2
+        // 재조회해 봤는데 없으면 401(BadJwtException — 서명 위조와 같은 갈래), 상한에 막혀 확인을 못 했으면 503 이다.
+        // 상한 걸린 요청이 500·401 로 새지 않는다.
+        outcomes.toSet() shouldBe setOf(BadJwtException::class, UpstreamUnavailable::class)
+        // 집합만 보면 상한 걸린 요청 일부가 401 로 새도 503 이 한 번이면 통과한다 — 조회 못 한 요청은 전부 503 이어야 한다.
+        // 401 은 재조회 한 번에 하나뿐이다(첫 적재는 401 을 만들지 않는다). 그래서 503 은 50 − (fetches − 1) 이상이다.
+        outcomes.count { it == UpstreamUnavailable::class } shouldBeGreaterThanOrEqual 51 - fetches.get()
+        client.fetchProfileByAccessToken(appleIdToken()).providerSub shouldBe APPLE_SUB
     }
 
     "설정이 안 주입된 환경은 501 이다 — 인증 실패(401)와 갈린다" {
@@ -198,11 +223,12 @@ private fun appleClient(
     issuer: String = APPLE_ISSUER,
     jwksUri: String = APPLE_JWKS_URI,
     jwksResponse: DefaultResponseCreator = withSuccess(trustedJwks, MediaType.APPLICATION_JSON),
+    fetches: AtomicInteger = AtomicInteger(),
 ): AppleOAuthClient {
     val jwksTemplate = RestTemplate()
     MockRestServiceServer.bindTo(jwksTemplate).ignoreExpectOrder(true).build()
         .expect(manyTimes(), requestTo(jwksUri))
-        .andRespond(jwksResponse)
+        .andRespond { request -> fetches.incrementAndGet(); jwksResponse.createResponse(request) }
 
     return AppleOAuthClient(
         props = SocialProviderProperties(
