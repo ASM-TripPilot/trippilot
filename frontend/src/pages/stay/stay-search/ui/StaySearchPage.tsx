@@ -69,6 +69,7 @@ export function StaySearchPage(): ReactElement {
   const curated = useCuratedStaysController({
     regionCode: rawRegionCode || undefined,
     regionName: resolvedRegion,
+    src: 'search',
     variant: 'list',
     title: '인기 숙소',
     testIDPrefix: 'stay-search-curated',
@@ -258,7 +259,7 @@ export function StaySearchPage(): ReactElement {
         onPressCard={guardPress((item: StayItem) =>
           router.push({
             pathname: '/stays/[stayId]',
-            params: { stayId: stayKey(item) },
+            params: { stayId: stayKey(item), src: 'search' },
           })
         )}
         nameQuery={nameQuery}

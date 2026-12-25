@@ -102,7 +102,8 @@ class ReflectionPropertyTest : StringSpec({
     fun surfacesOf(known: Map<UUID, Pair<Double, Double>>, named: Map<UUID, String> = emptyMap()) = object : PoiSurfaceFacade {
         override fun findSurfaces(poiIds: Collection<UUID>) = poiIds.mapNotNull { id ->
             known[id]?.let {
-                val name = named[id] ?: "장소-${id.toString().take(4)}"
+                // 전체 id 로 짓는다 — 앞 4자리만 쓰면 1/65536 로 두 장소 이름이 같아져, 건너뛴 이름이 간 이름에 "삼켜져" 강등 단정이 가끔 깨졌다.
+                val name = named[id] ?: "장소-$id"
                 id to PoiSurfaceView(id, name, it.first, it.second, "카페", "CAFE", null, null, emptyList())
             }
         }.toMap()
@@ -550,7 +551,7 @@ class ReflectionPropertyTest : StringSpec({
             trips, archiveOf(listOf(visitOf(went, skipped = false), visitOf(skippedPoi, skipped = true))),
             surfacesOf(coords), Reflections(),
             ReflectionCardCodec(com.fasterxml.jackson.databind.ObjectMapper()),
-            HallucinatingAgent("장소-${skippedPoi.toString().take(4)}"), Sink(),
+            HallucinatingAgent("장소-$skippedPoi"), Sink(),
             ReflectionMetrics(registry), clock, noMaterials, noTx,
         )
 
@@ -593,7 +594,7 @@ class ReflectionPropertyTest : StringSpec({
         val svc = ReflectionService(
             trips, archiveOf(listOf(visitOf(went, skipped = false))), surfacesOf(mapOf(went to (33.4 to 126.5))),
             Reflections(), ReflectionCardCodec(com.fasterxml.jackson.databind.ObjectMapper()),
-            HallucinatingAgent("장소-${went.toString().take(4)}"), Sink(), testMetrics(), clock, noMaterials, noTx,
+            HallucinatingAgent("장소-$went"), Sink(), testMetrics(), clock, noMaterials, noTx,
         )
 
         svc.generateDaily(acc, tripId, day).source shouldBe ReflectionSource.AI
@@ -607,7 +608,7 @@ class ReflectionPropertyTest : StringSpec({
         checkAll(Arb.of("scenes", "hashtags", "cover")) { field ->
             val skippedPoi = UUID.randomUUID()
             val went = UUID.randomUUID() // 실을 방문이 있어야 AI 를 부른다 — 없으면 강등이 아니라 호출이 없어 이 단정이 공짜로 통과한다
-            val name = "장소-${skippedPoi.toString().take(4)}"
+            val name = "장소-$skippedPoi"
             val agent = object : com.trippilot.reflection.domain.port.ReflectionAgentPort {
                 override val enabled = true
                 override fun generate(input: com.trippilot.reflection.domain.port.ReflectionAgentInput) =

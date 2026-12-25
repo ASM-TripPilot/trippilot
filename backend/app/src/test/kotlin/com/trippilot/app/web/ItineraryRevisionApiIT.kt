@@ -7,6 +7,8 @@ import com.trippilot.auth.domain.AgeMethod
 import com.trippilot.auth.domain.port.AccountRepository
 import com.trippilot.security.AccessTokenIssuer
 import com.trippilot.testsupport.AbstractPostgresIntegrationTest
+import io.kotest.assertions.withClue
+import io.kotest.matchers.collections.shouldContainAll
 import io.kotest.matchers.shouldBe
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
@@ -14,6 +16,7 @@ import org.springframework.beans.factory.annotation.Value
 import org.springframework.boot.test.context.SpringBootTest
 import org.springframework.http.HttpMethod
 import org.springframework.http.MediaType
+import org.springframework.jdbc.core.JdbcTemplate
 import org.springframework.web.client.RestClient
 import java.time.Instant
 import java.util.UUID
@@ -31,6 +34,7 @@ class ItineraryRevisionApiIT : AbstractPostgresIntegrationTest() {
 
     @Autowired private lateinit var accessTokenIssuer: AccessTokenIssuer
     @Autowired private lateinit var accounts: AccountRepository
+    @Autowired private lateinit var jdbc: JdbcTemplate
 
     private val json = ObjectMapper()
 
@@ -83,6 +87,36 @@ class ItineraryRevisionApiIT : AbstractPostgresIntegrationTest() {
             Thread.sleep(50)
         }
         error("2차 생성이 기한 내 끝나지 않았습니다.")
+    }
+
+    /**
+     * 모양이 깨진 옛 스냅숏(TRIP-1476 계열). 앱 롤은 UPDATE·DELETE 가 없어(V2.14) 깨진 행은 INSERT 로 만든다.
+     * 수정 전: 최상위가 객체가 아니면 Hibernate 적재에서 던져 **그 여행의 리비전 목록 전체**가 500, 원소가 객체가 아니면 복원이 500(CCE).
+     */
+    @Test
+    fun `모양이 깨진 옛 스냅숏이 있어도 목록은 200 이고 그 버전의 복원은 409 다`() {
+        val token = newToken()
+        val trip = tripWithItinerary(token)
+        val itineraryId = jdbc.queryForObject("SELECT itinerary_id FROM itinerary_revision WHERE trip_id = ?::uuid LIMIT 1", UUID::class.java, trip)
+        val broken = listOf("[]", "\"x\"", "null", """{"days":["x"]}""", """{"days":[{"date":"2026-08-01","slots":[1]}]}""")
+        val ids = broken.mapIndexed { i, snapshot ->
+            UUID.randomUUID().also { id ->
+                jdbc.update(
+                    "INSERT INTO itinerary_revision (revision_id, trip_id, itinerary_id, seq, actor, kind, summary, snapshot, created_at) " +
+                        "VALUES (?, ?::uuid, ?, ?, 'USER', 'EDIT', ?, ?::jsonb, now())",
+                    id, trip, itineraryId, 100 + i, "깨진 스냅숏 $i", snapshot,
+                )
+            }
+        }
+
+        val (status, body) = call(HttpMethod.GET, "/api/v1/trips/$trip/itinerary/revisions", token)
+        status shouldBe 200
+        body["revisions"].map { it["revisionId"].asText() } shouldContainAll ids.map(UUID::toString)
+        ids.zip(broken).forEach { (id, snapshot) ->
+            withClue(snapshot) {
+                call(HttpMethod.POST, "/api/v1/trips/$trip/itinerary/revisions/$id/restore", token).first shouldBe 409
+            }
+        }
     }
 
     @Test

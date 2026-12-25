@@ -439,6 +439,7 @@ export {
   isGenerationDailyLimit,
   isRateLimited,
   isShareCardDailyLimit,
+  isTripCreateDailyLimit,
   retryAfterSeconds,
 } from './isRateLimited';
 export {

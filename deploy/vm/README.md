@@ -6,7 +6,8 @@
 ```
 caddy(:443, Let's Encrypt) ─┬─ API_HOSTS → gateway(nginx, 운영 설정 사본) → backend ─┬─ db (pgvector pg16: trippilot · ai_kb)
                             ├─ WEB_HOST  → web/  (Expo SPA, S3 trippilot-web-prd 사본)  └─ ai ── (embedding, 8GB 장비만)
-                            └─ IMG_HOST  → img/  (POI 썸네일, S3 trippilot-img-prd 사본)
+                            ├─ IMG_HOST  → img/  (POI 썸네일, S3 trippilot-img-prd 사본)
+                            └─ trippilot.co.kr · www → site/ (회사 소개 정적 한 장, 이 폴더의 site/)
 ```
 
 | 파일 | 하는 일 | 어디서 |

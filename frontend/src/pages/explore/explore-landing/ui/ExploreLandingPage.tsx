@@ -168,6 +168,7 @@ function RegionExplore({ regionCode }: { regionCode: string }): ReactElement {
   // 인기 숙소는 카탈로그 코드 그대로 묻는다(이름을 기다리지 않는다 — 계약이 코드를 받는다).
   const curated = useCuratedStaysController({
     regionCode,
+    src: 'explore',
     variant: 'lane',
     showBrowseAll: false,
   });
@@ -350,7 +351,7 @@ function ExploreLanding({
         if (item) {
           router.push({
             pathname: '/stays/[stayId]',
-            params: { stayId: card.key },
+            params: { stayId: card.key, src: 'explore' },
           });
         }
       },

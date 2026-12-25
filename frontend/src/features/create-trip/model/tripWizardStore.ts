@@ -7,7 +7,7 @@ import type {
 
 import type { DayWindow } from './dayWindow';
 import { mergeMustVisitSeeds, type MustVisitSeedItem } from './mustVisitSeed';
-import { MAX_TRIP_NIGHTS, nightsSum } from './tripDraft';
+import { MAX_TRIP_DESTINATIONS, MAX_TRIP_NIGHTS, nightsSum } from './tripDraft';
 import { deriveEndDate, type PeriodPresetCode } from './tripWizardStep1';
 
 /**
@@ -236,6 +236,8 @@ const createTripWizardDraft: StateCreator<TripWizardDraft> = (set) => ({
       ]);
       // 박수 합 상한(TRIP-1210) — 넘치게 될 추가는 담지 않는다. 지역 피커가 시트를 거치지 않고 여기로 바로 온다.
       if (nightsSum(destinations) > MAX_TRIP_NIGHTS) return state;
+      // 목적지 수 상한(#2146) — 같은 이유로 시트 [도시 추가] 비활성만으론 못 막는다(피커 딥링크). 합치기는 행이 안 늘어 위에서 통과.
+      if (destinations.length > MAX_TRIP_DESTINATIONS) return state;
       return {
         destinations,
         endDate: endAfter(state, destinations),

@@ -61,7 +61,8 @@ const STAY: CuratedStay = {
   imageUrl: 'https://ak-d.tripcdn.com/images/a.jpg',
 };
 const TRIP = { checkin: '2026-11-01', checkout: '2026-11-03', adults: 2 };
-const TRIP_QS = 'checkin=2026-11-01&checkout=2026-11-03&adults=2';
+// 꽂은 화면의 출처(`src`, #2137)가 여행 맥락 뒤에 붙는다 — 카드·전체 보기 둘 다(S1·S2).
+const TRIP_QS = 'checkin=2026-11-01&checkout=2026-11-03&adults=2&src=explore';
 
 let curatedHits = 0;
 let postBodies: unknown[] = [];
@@ -119,6 +120,7 @@ function renderSection(
       regionCode="26"
       regionName="부산"
       trip={TRIP}
+      src="explore"
       variant="list"
       {...props}
     />,
@@ -163,7 +165,7 @@ describe('S1 · 카드 누름 → 고지 시트 → 인기 숙소 상세 아웃�
       )
     );
     await waitFor(() =>
-      expect(screen.queryByTestId('stay-ota-sheet')).toBeNull()
+      expect(screen.queryByTestId('stay-ota-sheet')).not.toBeOnTheScreen()
     );
   });
 });

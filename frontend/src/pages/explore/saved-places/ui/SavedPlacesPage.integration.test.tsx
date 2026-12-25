@@ -524,7 +524,9 @@ describe('save', () => {
 
       // 가짜 타이머를 들이면 이 화면의 상태 판정 전체가 타이밍 의존이 된다 — 조작이 지운다.
       await waitFor(() =>
-        expect(screen.queryByTestId('explore-saved-removeerror')).toBeNull()
+        expect(
+          screen.queryByTestId('explore-saved-removeerror')
+        ).not.toBeOnTheScreen()
       );
       // sp-c 는 사라지지 않고 자리에 남아 빈 하트가 된다(뒤집힌 계약).
       await waitFor(() => expect(heart('sp-c')).not.toBeSelected());

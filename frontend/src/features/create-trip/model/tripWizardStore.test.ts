@@ -180,6 +180,24 @@ describe('TRIP-1423 · 바로 앞 행과 같은 도시면 그 행 박수에 더�
     expect(store().endDate).toBe('2026-10-31');
   });
 
+  it('M5b · 10곳이면 다른 도시는 안 담기고(시트를 건너뛴 피커 딥링크), 마지막과 같은 도시는 합쳐진다 (#2146 상한)', () => {
+    for (let i = 1; i <= 10; i += 1) store().addDestination(`도시${i}`, 1);
+    expect(store().destinations).toHaveLength(10);
+
+    store().addDestination('제주시', 1, '50110');
+    expect(store().destinations).toHaveLength(10);
+    expect(store().destinations.map((one) => one.region)).not.toContain(
+      '제주시'
+    );
+
+    store().addDestination('도시10', 1);
+    expect(store().destinations).toHaveLength(10);
+    expect(store().destinations[9]).toMatchObject({
+      region: '도시10',
+      nights: 2,
+    });
+  });
+
   it('M6 · 이름이 같아도 코드가 다르면(서울 중구 → 부산 중구) 다른 도시다 — 두 행', () => {
     expect(store().destinations).toHaveLength(0);
     store().addDestination('중구', 1, '11140');

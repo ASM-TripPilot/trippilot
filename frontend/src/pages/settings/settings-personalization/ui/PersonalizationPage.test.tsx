@@ -302,7 +302,7 @@ describe('TRIP-1689 FV-CONSENT-02 · 저장 실패 안내 + 실패해도 다시 
     await waitFor(() =>
       expect(
         screen.queryByTestId('settings-personalization-save-error')
-      ).toBeNull()
+      ).not.toBeOnTheScreen()
     );
   });
 });

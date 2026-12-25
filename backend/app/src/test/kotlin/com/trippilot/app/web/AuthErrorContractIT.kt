@@ -73,7 +73,7 @@ class AuthErrorContractIT : AbstractPostgresIntegrationTest() {
         status shouldBe 404
         body["error"]["code"].asText() shouldBe "RESOURCE_NOT_FOUND"
         // ADR-0011 — 미처리도 봉투를 지킨다.
-        body["error"]["traceId"].asText().shouldNotBeBlank()
+        body["error"]["traceId"].textValue().shouldNotBeBlank()
     }
 
     @Test

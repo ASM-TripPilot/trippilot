@@ -129,6 +129,15 @@ describe('U · 아웃바운드 URL 조립 (TRIP-1579)', () => {
     );
   });
 
+  it('출처(src, #2137)는 날짜·인원 뒤에 붙는다 — 상세·전체 보기 같은 규칙', () => {
+    expect(stayOutboundUrl('TRIPCOM:1', { adults: 2, src: 'itinerary' })).toBe(
+      `${API_BASE}/stays/TRIPCOM%3A1/outbound?adults=2&src=itinerary`
+    );
+    expect(browseOutboundUrl({ regionCode: '26' }, { src: 'explore' })).toBe(
+      `${API_BASE}/stays/browse/outbound?regionCode=26&src=explore`
+    );
+  });
+
   it('전체 보기: region·regionCode 를 이스케이프해 붙이고 날짜·인원이 뒤따른다', () => {
     expect(
       browseOutboundUrl(

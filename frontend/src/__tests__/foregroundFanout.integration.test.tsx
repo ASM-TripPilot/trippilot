@@ -488,7 +488,9 @@ describe('TRIP-1783 · 읽음 처리 뒤 홈 종 숫자 — 실제 알림함과 
 
     // 실행·단언 2 — 모두 읽음: read-all → 같은 무효화 → 0건이라 배지가 사라진다(앞 단언이 2 를 확인했으니 공허하지 않다).
     fireEvent.press(screen.getByTestId('notification-inbox-mark-all'));
-    await waitFor(() => expect(badge()).toBeNull());
+    // `toBeNull` 은 쓰지 않는다 — 배지가 아직 있으면 실패 메시지가 요소의 파이버 그래프를 통째로 찍어 확인 1회에 1.4~2.5초
+    // 이벤트 루프를 막는다(실측). 그동안 read-all·재조회·렌더가 못 끼어들어 5초가 다 지나 플래키였다. 이 매처는 실패해도 2ms.
+    await waitFor(() => expect(badge()).not.toBeOnTheScreen());
     expect(readIds.size).toBe(3);
 
     client.clear();

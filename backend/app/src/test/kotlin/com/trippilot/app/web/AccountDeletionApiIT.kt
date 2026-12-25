@@ -6,9 +6,11 @@ import com.trippilot.auth.domain.Provider
 import com.trippilot.auth.domain.SocialProfile
 import com.trippilot.auth.domain.port.SocialAuthPort
 import com.trippilot.testsupport.AbstractPostgresIntegrationTest
+import io.kotest.assertions.withClue
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.string.shouldNotBeBlank
 import org.junit.jupiter.api.Test
+import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.beans.factory.annotation.Value
 import org.springframework.boot.test.context.SpringBootTest
 import org.springframework.boot.test.context.TestConfiguration
@@ -17,6 +19,7 @@ import org.springframework.context.annotation.Primary
 import org.springframework.http.HttpMethod
 import org.springframework.http.MediaType
 import org.springframework.http.client.JdkClientHttpRequestFactory
+import org.springframework.jdbc.core.JdbcTemplate
 import org.springframework.web.client.RestClient
 import java.util.UUID
 
@@ -31,6 +34,8 @@ class AccountDeletionApiIT : AbstractPostgresIntegrationTest() {
     private var port: Int = 0
 
     private val json = ObjectMapper()
+
+    @Autowired private lateinit var jdbc: JdbcTemplate
 
     private fun client() = RestClient.builder()
         .requestFactory(JdkClientHttpRequestFactory())
@@ -73,7 +78,7 @@ class AccountDeletionApiIT : AbstractPostgresIntegrationTest() {
 
         val (status, body) = call(HttpMethod.POST, "/api/v1/me/deletion", access)
         status shouldBe 200
-        body["purgeAt"].asText().shouldNotBeBlank()
+        body["purgeAt"].textValue().shouldNotBeBlank()
         body["cascadeSummary"]["legallyRetained"].map { it.asText() } shouldBe listOf("CONSENT_RECORD", "LOCATION_LEGAL_LOG")
 
         // 세션 폐기 — 리프레시 토큰으로 갱신 시 401
@@ -97,6 +102,26 @@ class AccountDeletionApiIT : AbstractPostgresIntegrationTest() {
         val (access, _) = login()
         call(HttpMethod.POST, "/api/v1/me/deletion", access).first shouldBe 200
         call(HttpMethod.POST, "/api/v1/me/deletion", access).first shouldBe 409
+    }
+
+    /**
+     * 모양이 깨진 옛 고지 요약(TRIP-1476 계열). 수정 전: 값이 목록이 아니거나 최상위가 객체가 아니면 Hibernate 적재에서 던져 재요청·**철회**가 500 —
+     * 철회를 못 하면 30일 뒤 계정이 파기된다. 철회 저장은 요청 때 고지한 기록을 덮지 않는다.
+     */
+    @Test
+    fun `고지 요약이 깨져 있어도 재요청은 409, 철회는 200 이고 저장된 요약은 그대로다`() {
+        for (summary in listOf("[]", "\"x\"", "null", """{"purgeScheduled":"TRIP","legallyRetained":[1,{"a":1}]}""")) withClue(summary) {
+            val (access, _) = login()
+            val accountId = call(HttpMethod.GET, "/api/v1/me", access).second["accountId"].asText()
+            call(HttpMethod.POST, "/api/v1/me/deletion", access).first shouldBe 200
+            jdbc.update("UPDATE deletion_schedule SET cascade_summary = ?::jsonb WHERE account_id = ?::uuid", summary, accountId)
+
+            call(HttpMethod.POST, "/api/v1/me/deletion", access).first shouldBe 409
+            call(HttpMethod.DELETE, "/api/v1/me/deletion", access).first shouldBe 200
+            call(HttpMethod.GET, "/api/v1/me", access).second["status"].asText() shouldBe "ACTIVE"
+            jdbc.queryForObject("SELECT cascade_summary::text FROM deletion_schedule WHERE account_id = ?::uuid", String::class.java, accountId)
+                .let { json.readTree(it) } shouldBe json.readTree(summary)
+        }
     }
 
     @Test

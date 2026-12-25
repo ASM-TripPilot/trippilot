@@ -346,6 +346,141 @@ describe('제출·예외 배선 (I-1~I-7)', () => {
     });
   });
 
+  describe('I-8 · 다시 눌러도 같은 답인 서버 거절은 서버 사유를 보이고 [다시 시도]가 없다', () => {
+    it.each([
+      [
+        '429 하루 생성 상한(#2145) — error.message',
+        429,
+        {
+          code: 'TRIP_CREATE_DAILY_LIMIT',
+          message:
+            '오늘은 여행을 20개까지 만들 수 있어요. 내일 0시부터 다시 만들 수 있어요.',
+        },
+        '오늘은 여행을 20개까지 만들 수 있어요. 내일 0시부터 다시 만들 수 있어요.',
+      ],
+      [
+        '400 목적지 수 상한(#2146) — 상위 message 가 아니라 destinations 필드 사유',
+        400,
+        {
+          code: 'VALIDATION_ERROR',
+          message: '입력값이 유효하지 않습니다.',
+          fields: [
+            { field: 'destinations', reason: '목적지는 10곳 이하입니다.' },
+          ],
+        },
+        '목적지는 10곳 이하입니다.',
+      ],
+      [
+        '400 국외 목적지 — 같은 destinations 필드라 서버 사유 그대로(발명 코드 OVERSEAS_DESTINATION 다이얼로그 아님)',
+        400,
+        {
+          code: 'VALIDATION_ERROR',
+          message: '입력값이 유효하지 않습니다.',
+          fields: [
+            {
+              field: 'destinations',
+              reason: '지금은 국내 여행만 지원해요: 도쿄',
+            },
+          ],
+        },
+        '지금은 국내 여행만 지원해요: 도쿄',
+      ],
+    ])('%s', async (_label, status, error, shown) => {
+      server.use(
+        http.post(`${BASE}/trips`, () =>
+          HttpResponse.json({ error }, { status })
+        )
+      );
+
+      seedValidDraft();
+      renderPage();
+      await waitForPrefill();
+      fireEvent.press(next());
+
+      const banner = await screen.findByTestId(
+        'trip-wizard-submit-rejected-banner'
+      );
+      expect(within(banner).getByText(shown)).toBeOnTheScreen();
+      expect(screen.queryByTestId('trip-wizard-submit-banner')).toBeNull();
+      expect(
+        screen.queryByTestId('trip-wizard-submit-banner-retry')
+      ).toBeNull();
+      expect(screen.queryByText('입력값이 유효하지 않습니다.')).toBeNull();
+      expect(screen.queryByTestId('trip-wizard-overseas-dialog')).toBeNull();
+      expect(createHits()).toBe(1);
+      expect(mockPush).not.toHaveBeenCalled();
+    });
+
+    it('도시를 지우면(드래프트가 바뀌면) 거절 배너가 걷힌다', async () => {
+      server.use(
+        http.post(`${BASE}/trips`, () =>
+          HttpResponse.json(
+            {
+              error: {
+                code: 'VALIDATION_ERROR',
+                message: '입력값이 유효하지 않습니다.',
+                fields: [
+                  {
+                    field: 'destinations',
+                    reason: '목적지는 10곳 이하입니다.',
+                  },
+                ],
+              },
+            },
+            { status: 400 }
+          )
+        )
+      );
+
+      seedValidDraft();
+      renderPage();
+      await waitForPrefill();
+      fireEvent.press(next());
+      await screen.findByTestId('trip-wizard-submit-rejected-banner');
+
+      fireEvent.press(screen.getByTestId('trip-wizard-summary-destination'));
+      fireEvent.press(
+        await screen.findByTestId('trip-wizard-destination-remove-1')
+      );
+
+      await waitFor(() =>
+        expect(
+          screen.queryByTestId('trip-wizard-submit-rejected-banner')
+        ).not.toBeOnTheScreen()
+      );
+    });
+
+    it('다른 필드의 VALIDATION_ERROR 는 기존 배너([다시 시도] 있음)로 떨어진다', async () => {
+      server.use(
+        http.post(`${BASE}/trips`, () =>
+          HttpResponse.json(
+            {
+              error: {
+                code: 'VALIDATION_ERROR',
+                message: '입력값이 유효하지 않습니다.',
+                fields: [{ field: 'startDate', reason: '과거 날짜입니다.' }],
+              },
+            },
+            { status: 400 }
+          )
+        )
+      );
+
+      seedValidDraft();
+      renderPage();
+      await waitForPrefill();
+      fireEvent.press(next());
+
+      const banner = await screen.findByTestId('trip-wizard-submit-banner');
+      expect(
+        within(banner).getByTestId('trip-wizard-submit-banner-retry')
+      ).toBeOnTheScreen();
+      expect(
+        screen.queryByTestId('trip-wizard-submit-rejected-banner')
+      ).toBeNull();
+    });
+  });
+
   describe('I-6 · 제출 중 두 번째 press 는 두 번째 요청을 만들지 않는다', () => {
     it('응답이 오기 전 다시 눌러도 요청은 1건이고, 풀리면 정상 완주한다', async () => {
       let release: () => void = () => {};
@@ -634,7 +769,9 @@ describe('여행지 편집 시트 (W-1~W-6)', () => {
       fireEvent.press(screen.getByTestId('trip-wizard-destination-remove-2'));
 
       await waitFor(() =>
-        expect(screen.queryByTestId('trip-wizard-destination-row-3')).toBeNull()
+        expect(
+          screen.queryByTestId('trip-wizard-destination-row-3')
+        ).not.toBeOnTheScreen()
       );
       expect(screen.queryByTestId('trip-wizard-destination-row-2')).toBeNull();
       const row1 = screen.getByTestId('trip-wizard-destination-row-1');
@@ -658,7 +795,9 @@ describe('여행지 편집 시트 (W-1~W-6)', () => {
 
       // 닫힘(조건부 마운트 해제)
       await waitFor(() =>
-        expect(screen.queryByTestId('trip-wizard-destination-sheet')).toBeNull()
+        expect(
+          screen.queryByTestId('trip-wizard-destination-sheet')
+        ).not.toBeOnTheScreen()
       );
       // 스토어 불변 — "적용=커밋" 구현이면 여기서 값이 달라져 red.
       expect(useTripWizardStore.getState().destinations).toEqual(snapshot);
@@ -771,7 +910,9 @@ describe('기간 편집 시트 (W-1~W-5)', () => {
         await screen.findByTestId('trip-wizard-period-cell-start-2026-06-20')
       ).toBeOnTheScreen();
       expect(mark('end', '2026-06-23')).toBeOnTheScreen();
-      await waitFor(() => expect(mark('end', '2026-06-15')).toBeNull());
+      await waitFor(() =>
+        expect(mark('end', '2026-06-15')).not.toBeOnTheScreen()
+      );
     });
   });
 
@@ -801,7 +942,9 @@ describe('기간 편집 시트 (W-1~W-5)', () => {
       expect(useTripWizardStore.getState().endDate).toBe('2026-06-13');
       expect(useTripWizardStore.getState().presetCode).toBeUndefined();
       await waitFor(() =>
-        expect(screen.queryByTestId('trip-wizard-period-sheet')).toBeNull()
+        expect(
+          screen.queryByTestId('trip-wizard-period-sheet')
+        ).not.toBeOnTheScreen()
       );
     });
   });
@@ -982,7 +1125,9 @@ describe('동행 편집 시트 (C-1~C-6)', () => {
       await waitFor(() => expect(useTripWizardStore.getState().party).toBe(3));
       expect(useTripWizardStore.getState().companionType).toBe('친구');
       await waitFor(() =>
-        expect(screen.queryByTestId('trip-wizard-companion-sheet')).toBeNull()
+        expect(
+          screen.queryByTestId('trip-wizard-companion-sheet')
+        ).not.toBeOnTheScreen()
       );
     });
   });
@@ -1369,7 +1514,9 @@ describe('취향 편집 시트 (PI·PA)', () => {
         ])
       );
       await waitFor(() =>
-        expect(screen.queryByTestId('trip-wizard-pref-sheet')).toBeNull()
+        expect(
+          screen.queryByTestId('trip-wizard-pref-sheet')
+        ).not.toBeOnTheScreen()
       );
     });
   });
@@ -1387,7 +1534,9 @@ describe('취향 편집 시트 (PI·PA)', () => {
       await waitFor(() => expect(chip('rest')).toBeSelected());
       fireEvent.press(screen.getByTestId('trip-wizard-pref-sheet-apply'));
       await waitFor(() =>
-        expect(screen.queryByTestId('trip-wizard-pref-sheet')).toBeNull()
+        expect(
+          screen.queryByTestId('trip-wizard-pref-sheet')
+        ).not.toBeOnTheScreen()
       );
 
       await openSheet('preference');
@@ -1648,7 +1797,9 @@ describe('취향 편집 시트 (PI·PA)', () => {
 
   async function waitForSheetClosed(): Promise<void> {
     await waitFor(() =>
-      expect(screen.queryByTestId('trip-wizard-pref-sheet')).toBeNull()
+      expect(
+        screen.queryByTestId('trip-wizard-pref-sheet')
+      ).not.toBeOnTheScreen()
     );
   }
 
@@ -2367,6 +2518,42 @@ describe('재진입 — 만든 여행 고치기 (AC-1~AC-11)', () => {
         expect(mockPush).not.toHaveBeenCalled();
       }
     );
+
+    it('R-8b PATCH 가 목적지 수 상한 400 이면 필드 사유를 보이고 [다시 시도]가 없다 (#2146 수정도 상한)', async () => {
+      server.use(
+        http.patch(`${BASE}/trips/:tripId`, () =>
+          HttpResponse.json(
+            {
+              error: {
+                code: 'VALIDATION_ERROR',
+                message: '입력값이 유효하지 않습니다.',
+                fields: [
+                  {
+                    field: 'destinations',
+                    reason: '목적지는 10곳 이하입니다.',
+                  },
+                ],
+              },
+            },
+            { status: 400 }
+          )
+        )
+      );
+      seedReentry();
+      renderPage();
+
+      await pressNextAfterPrefill();
+
+      const banner = await screen.findByTestId(
+        'trip-wizard-submit-rejected-banner'
+      );
+      expect(
+        within(banner).getByText('목적지는 10곳 이하입니다.')
+      ).toBeOnTheScreen();
+      expect(screen.queryByTestId('trip-wizard-submit-banner')).toBeNull();
+      expect(hits(CREATE)).toBe(0);
+      expect(mockPush).not.toHaveBeenCalled();
+    });
 
     it('R-9 배너의 다시 시도는 PATCH 를 다시 보내고(POST 아님) 성공하면 step2 로 간다', async () => {
       patchFailure = 'network';
@@ -3674,7 +3861,7 @@ describe('지역 밖 꼭 갈 곳 — 보이고, 고르면 반영된다', () => {
     fireEvent.press(screen.getByTestId('trip-wizard-outside-notice-remove'));
 
     // 단언 — 안내가 걷히고, 남원 카드가 사라지고, 경복궁은 남는다.
-    await waitFor(() => expect(notice()).toBeNull());
+    await waitFor(() => expect(notice()).not.toBeOnTheScreen());
     expect(card(GWANGHALLU)).toBeNull();
     expect(card(GYEONGBOK)).toBeOnTheScreen();
     expect(
@@ -3700,7 +3887,7 @@ describe('지역 밖 꼭 갈 곳 — 보이고, 고르면 반영된다', () => {
 
     fireEvent.press(screen.getByTestId('trip-wizard-outside-notice-keep'));
 
-    await waitFor(() => expect(notice()).toBeNull());
+    await waitFor(() => expect(notice()).not.toBeOnTheScreen());
     expect(card(GWANGHALLU)).toBeOnTheScreen();
     expect(card(GYEONGBOK)).toBeOnTheScreen();
 
@@ -3729,7 +3916,7 @@ describe('지역 밖 꼭 갈 곳 — 보이고, 고르면 반영된다', () => {
 
     // 실행 — 전북을 더한다 → 남원은 이제 여행 지역 안.
     act(() => addCity('전북특별자치도', '52'));
-    await waitFor(() => expect(notice()).toBeNull());
+    await waitFor(() => expect(notice()).not.toBeOnTheScreen());
     expect(card(GWANGHALLU)).toBeOnTheScreen();
 
     // 실행 — 전북(seq 2)을 뺀다 → 다시 밖.
@@ -3749,7 +3936,7 @@ describe('지역 밖 꼭 갈 곳 — 보이고, 고르면 반영된다', () => {
     await waitFor(() => expectNotice(1));
 
     act(() => useTripWizardStore.getState().removeMustVisit(GWANGHALLU));
-    await waitFor(() => expect(notice()).toBeNull());
+    await waitFor(() => expect(notice()).not.toBeOnTheScreen());
     expect(card(GYEONGBOK)).toBeOnTheScreen();
   });
 
@@ -3762,7 +3949,7 @@ describe('지역 밖 꼭 갈 곳 — 보이고, 고르면 반영된다', () => {
     expectNotice(1);
 
     fireEvent.press(screen.getByTestId('trip-wizard-outside-notice-keep'));
-    await waitFor(() => expect(notice()).toBeNull());
+    await waitFor(() => expect(notice()).not.toBeOnTheScreen());
 
     // 실행 — 꼭 갈 곳 고르기에서 해운대가 더해진 것과 같은 스토어 문.
     act(() =>
@@ -3818,7 +4005,7 @@ describe('지역 밖 꼭 갈 곳 — 보이고, 고르면 반영된다', () => {
     // 실행 — 대기 중 [빼기]. 공용 연타 가드 창이 있다면 닫아 둔다(엉뚱한 이유의 red 방지).
     resetPressGuard();
     fireEvent.press(screen.getByTestId('trip-wizard-outside-notice-remove'));
-    await waitFor(() => expect(card(GWANGHALLU)).toBeNull());
+    await waitFor(() => expect(card(GWANGHALLU)).not.toBeOnTheScreen());
 
     // 실행 — 응답을 푼다.
     await act(async () => {
@@ -3875,7 +4062,7 @@ describe('지역 밖 꼭 갈 곳 — 보이고, 고르면 반영된다', () => {
 
     // 실행
     fireEvent.press(screen.getByTestId('trip-wizard-outside-notice-remove'));
-    await waitFor(() => expect(notice()).toBeNull());
+    await waitFor(() => expect(notice()).not.toBeOnTheScreen());
     pressNext();
 
     // 단언
@@ -3963,7 +4150,9 @@ describe('일과 시간 (TRIP-1308)', () => {
     fireEvent.press(screen.getByTestId('trip-wizard-daywindow-apply'));
 
     await waitFor(() =>
-      expect(screen.queryByTestId('trip-wizard-daywindow-sheet')).toBeNull()
+      expect(
+        screen.queryByTestId('trip-wizard-daywindow-sheet')
+      ).not.toBeOnTheScreen()
     );
     expect(
       screen.getByTestId('trip-wizard-summary-daywindow-sub')

@@ -66,7 +66,7 @@ class PushDispatchService(
     private val clock: Clock,
     // 접수된 티켓 id 를 남긴다 — 15분 뒤 영수증으로 도착 실패를 알기 위한 열쇠(TRIP-1707).
     private val tickets: PushTicketRepository,
-    // 삭제 유예 중인 계정에는 어떤 알림도 푸시하지 않는다(알림함에는 이미 쌓였다).
+    // 삭제 유예 중이거나 전면 정지된 계정에는 어떤 알림도 푸시하지 않는다(알림함에는 이미 쌓였다).
     private val accounts: AccountStatusFacade,
 ) {
     /**
@@ -93,6 +93,11 @@ class PushDispatchService(
         // MUTED 는 원인을 남긴다 — 새 빌드 뒤 "푸시가 안 와요"가 설정(끔)인지 탈퇴 유예인지 로그로 갈린다.
         if (accounts.isDeletionPending(notification.accountId)) {
             onReason(NotificationMetrics.REASON_DELETION_PENDING)
+            return PushOutcome.MUTED
+        }
+        // 전면 정지 계정도 같다 — 로그인이 막혀 앱을 못 여는 사람에게 여행 알림을 울리지 않는다. 토큰도 같은 이유로 지우지 않는다(해제되면 그대로 다시 간다).
+        if (accounts.isFullySuspended(notification.accountId)) {
+            onReason(NotificationMetrics.REASON_SUSPENDED)
             return PushOutcome.MUTED
         }
         // 종류 토글 × OS 권한 = 채널 판정. `SYSTEM` 은 토글을 타지 않는다(INV-U6-03).

@@ -2569,8 +2569,12 @@ describe('TRIP-1757 · 보조 조회(여행·그날 방문·방문별 사진) �
       act(() => focusManager.setFocused(false));
       act(() => focusManager.setFocused(true));
 
-      await waitFor(() => expect(screen.queryByTestId(UNRESOLVED)).toBeNull());
-      await waitFor(() => expect(screen.queryByTestId(SETTINGS)).toBeNull());
+      await waitFor(() =>
+        expect(screen.queryByTestId(UNRESOLVED)).not.toBeOnTheScreen()
+      );
+      await waitFor(() =>
+        expect(screen.queryByTestId(SETTINGS)).not.toBeOnTheScreen()
+      );
     });
   });
 });
