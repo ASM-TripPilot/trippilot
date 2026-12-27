@@ -52,7 +52,7 @@ class ExpoPushClientTimeoutTest : StringSpec({
                 // 첫 호출은 직렬화기·HTTP 클래스 적재까지 떠안는다. 네트워크 몫은 두 시한(0.8초)으로 묶여 있는데도 다른 빌드와
                 // 겹친 맥에서 첫 호출이 아래 5초를 넘겼다(실측 2026-12-23). 시한과 무관한 비용이라 먼저 치러 둔다 —
                 // 시한이 없으면 이 호출도 안 돌아와 여기서 떨어진다.
-                send().get(60, TimeUnit.SECONDS)
+                send().get(15, TimeUnit.SECONDS)
                 // 시한이 없으면 여기서 TimeoutException — 호출이 끝내 안 돌아온다.
                 val failure = send().get(5, TimeUnit.SECONDS)
                 failure.shouldBeInstanceOf<RestClientException>()
