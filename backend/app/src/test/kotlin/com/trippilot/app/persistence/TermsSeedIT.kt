@@ -130,6 +130,17 @@ class TermsSeedIT : AbstractPostgresIntegrationTest() {
     }
 
     @Test
+    fun `판이 이미 있는 종류에 지난 시행일로 새 판을 넣은 시드는 실패한다 - 공고 없이 소급 시행된다`() {
+        // 빈 DB 의 첫 시드는 같은 모양(지난 시행일의 새 판)이라도 통과해야 한다 — 그쪽은 모든 IT 의 컨텍스트 기동이 본다.
+        val head = "INSERT INTO terms_seed (terms_type, version, body, effective_at, reconsent_required) VALUES\n"
+        val sql = seedSql()
+        check(head in sql) { "시드의 INSERT 머리가 바뀌었다 — 시험을 다시 맞출 것" }
+        val added = sql.replace(head, head + "  ('PRIVACY_POLICY', '9.9', \$body\$소급 시험\$body\$, TIMESTAMPTZ '2026-02-01 00:00:00+00', false),\n")
+        val failure = shouldThrow<SQLException> { replaySeed(added) }
+        failure.message shouldContain "$REFUSED: PRIVACY_POLICY 9.9 —"
+    }
+
+    @Test
     fun `시드를 그대로 다시 돌리면 통과하고 담아 둔 표는 남지 않는다 - 배포마다 R__ 가 다시 돌아도 멈추지 않는다`() {
         // 자동 커밋으로 돌리다 중간에 멈춘 찌꺼기 표가 있어도 같다.
         val left = replaySeed(seedSql(), before = "CREATE TABLE terms_seed (leftover int)") { conn ->
@@ -198,7 +209,7 @@ class TermsSeedIT : AbstractPostgresIntegrationTest() {
     private companion object {
         const val EDIT_MARK = "\n(시드 재적용 시험용 수정)"
         const val EFFECTIVE_AT = "\$body\$, TIMESTAMPTZ '"
-        const val REFUSED = "약관 시드가 시행된 판을 고치거나 시행일을 지금 이전으로 당깁니다"
+        const val REFUSED = "약관 시드가 시행된 판을 고치거나 지금 이전 시행일을 새로 매깁니다"
         const val FAR_FUTURE = "2999-01-01 00:00:00+00"
         const val NOT_YET_EFFECTIVE =
             "UPDATE terms_version SET effective_at = TIMESTAMPTZ '$FAR_FUTURE' WHERE terms_type = 'PRIVACY_POLICY' AND version = '1.2'"
