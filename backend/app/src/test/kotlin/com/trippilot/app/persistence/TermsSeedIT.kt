@@ -1,12 +1,18 @@
 package com.trippilot.app.persistence
 
 import com.trippilot.testsupport.AbstractPostgresIntegrationTest
+import com.trippilot.testsupport.PostgresSupport
+import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.matchers.ints.shouldBeGreaterThan
 import io.kotest.matchers.shouldBe
+import io.kotest.matchers.string.shouldContain
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.boot.test.context.SpringBootTest
 import org.springframework.jdbc.core.JdbcTemplate
+import java.sql.Connection
+import java.sql.DriverManager
+import java.sql.SQLException
 
 /**
  * 약관 시드 재발 잠금(TRIP-1004). "약관 본문이 전부 플레이스홀더" 가 실화면 QA 에서 **두 회차 연속**
@@ -84,6 +90,77 @@ class TermsSeedIT : AbstractPostgresIntegrationTest() {
     }
 
     /**
+     * 시행된 판 동결. 시드가 `DO UPDATE` 로 본문을 덮던 때는 누가 1.0·1.1 문구를 고치면 배포 때 사용자가 동의한 본문이
+     * 조용히 바뀌었다. 지금은 시행된 판이 다르면 시드 자체가 실패한다 — Flyway 가 멈추고 앱이 안 떠 배포가 되돌아간다.
+     * 커밋된 시드 원문을 한 군데만 고쳐 **이미 시드가 심긴 이 DB 에 다시 실행**한다(배포 때 R__ 재적용과 같은 자리).
+     * 트랜잭션은 롤백하므로 공유 컨테이너는 그대로다.
+     */
+    @Test
+    fun `시행된 판의 본문을 고친 시드는 실패한다 - 동의한 본문이 배포로 조용히 바뀌지 않는다`() {
+        val failure = shouldThrow<SQLException> { replaySeed(edited(seedSql(), "TERMS_OF_SERVICE", "1.0")) }
+        failure.message shouldContain "시드와 다릅니다: TERMS_OF_SERVICE 1.0 —"
+    }
+
+    @Test
+    fun `시행된 판의 시행일을 옮긴 시드도 실패한다 - 어느 판이 언제 현행이었는지가 바뀐다`() {
+        val sql = seedSql()
+        val at = sql.indexOf(EFFECTIVE_AT, rowStart(sql, "TERMS_OF_SERVICE", "1.0")) + EFFECTIVE_AT.length
+        val moved = sql.substring(0, at) + "2026-02-01 00:00:00+00" + sql.substring(sql.indexOf('\'', at))
+        val failure = shouldThrow<SQLException> { replaySeed(moved) }
+        failure.message shouldContain "시드와 다릅니다: TERMS_OF_SERVICE 1.0 —"
+    }
+
+    @Test
+    fun `시행 전 판은 시드로 고칠 수 있다`() {
+        // 그 판의 시행일이 지나도 이 시험이 깨지지 않게, 트랜잭션 안에서 시행일을 미래로 옮겨 두고 잰다.
+        val body = replaySeed(
+            edited(seedSql(), "PRIVACY_POLICY", "1.2"),
+            before = "UPDATE terms_version SET effective_at = now() + interval '30 days' WHERE terms_type = 'PRIVACY_POLICY' AND version = '1.2'",
+        ) { conn ->
+            conn.createStatement().use { st ->
+                st.executeQuery("SELECT body FROM terms_version WHERE terms_type = 'PRIVACY_POLICY' AND version = '1.2'")
+                    .use { rs -> rs.next(); rs.getString(1) }
+            }
+        }
+        body shouldContain EDIT_MARK
+    }
+
+    @Test
+    fun `시드를 그대로 다시 돌리면 통과한다 - 배포마다 R__ 가 다시 돌아도 멈추지 않는다`() {
+        replaySeed(seedSql())
+    }
+
+    private fun seedSql(): String =
+        checkNotNull(javaClass.getResource("/db/migration/R__seed_reference_data.sql")).readText()
+
+    /** `(type, version)` 판 본문 끝에 한 줄을 덧붙인 시드. */
+    private fun edited(sql: String, type: String, version: String): String {
+        val end = sql.indexOf("\$body\$,", rowStart(sql, type, version))
+        return sql.substring(0, end) + EDIT_MARK + sql.substring(end)
+    }
+
+    private fun rowStart(sql: String, type: String, version: String): Int =
+        sql.indexOf("('$type', '$version', \$body\$").also { check(it >= 0) { "$type $version 판을 시드에서 못 찾았다 — 시드 형식이 바뀌었으면 시험을 다시 맞출 것" } }
+
+    /** 시드를 소유자(마이그레이션 계정)로 한 트랜잭션에서 실행하고 [after] 로 결과를 본 뒤 **롤백**한다. */
+    private fun <T> replaySeed(sql: String, before: String? = null, after: (Connection) -> T): T =
+        DriverManager.getConnection(PostgresSupport.container.jdbcUrl, "app_migrate", "app_migrate").use { conn ->
+            conn.autoCommit = false
+            try {
+                conn.createStatement().use { st ->
+                    st.execute("SET search_path = app")
+                    before?.let(st::execute)
+                    st.execute(sql)
+                }
+                after(conn)
+            } finally {
+                conn.rollback()
+            }
+        }
+
+    private fun replaySeed(sql: String) = replaySeed(sql) { }
+
+    /**
      * 리포 안 파일 — 실행 cwd 에 매이지 않게 위로 올라가며 찾는다.
      * `Paths.get("..", …)` 상대경로는 cwd 가정이 깨지는 순간 조용히 깨진다 —
      * 선례(`SeedDemoScriptIT.repoFile` · `StalePoiMigrationTest.repoRoot`)와 같은 형태로 맞췄다.
@@ -99,4 +176,9 @@ class TermsSeedIT : AbstractPostgresIntegrationTest() {
     }
 
     private fun withClue(clue: String, block: () -> Unit) = io.kotest.assertions.withClue(clue, block)
+
+    private companion object {
+        const val EDIT_MARK = "\n(시드 재적용 시험용 수정)"
+        const val EFFECTIVE_AT = "\$body\$, TIMESTAMPTZ '"
+    }
 }

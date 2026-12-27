@@ -7,9 +7,14 @@
 -- 온보딩 필수 = 이용약관·개인정보 2종(설계 §7). 나머지는 각 동의 플로우에서 사용.
 -- 같은 (type, version) 이면 본문을 갱신한다(DO UPDATE) — 종전 DO NOTHING 은 이미 심긴
 -- 플레이스홀더 행을 영영 못 고쳤다(QA-2026-09-26 #003 · 09-25 #028 재발의 원인).
--- 본문 개정은 사용자 0명인 지금만 이렇게 한다 — 실사용자가 생기면 버전을 올리고
--- reconsent_required 로 재동의를 받는다(consent_log FK 가 (type, version) 을 참조한다).
-INSERT INTO terms_version (terms_type, version, body, effective_at, reconsent_required) VALUES
+-- 단 **이미 시행된 판**(DB 의 effective_at ≤ now)은 사용자가 동의한 본문이라 덮지 않는다 — 시드가 다르면 아래 검사가
+-- 마이그레이션을 실패시켜 배포가 멈춘다. 시행된 판을 고치려면 버전을 올리고 reconsent_required 로 재동의를 받는다
+-- (consent_log FK 가 (type, version) 을 참조한다). 시행 전 판(예: 처리방침 1.2)은 시행일 전까지 여기서 고칠 수 있다.
+-- 판 행 `('TYPE', 'x.y', $body$…$body$, TIMESTAMPTZ '…', …)` 의 모양은 법률 페이지 렌더러(backend/scripts/render_legal_pages.py)도 읽는다.
+CREATE TEMP TABLE terms_seed (
+  terms_type varchar(20), version varchar(40), body text, effective_at timestamptz, reconsent_required boolean
+);
+INSERT INTO terms_seed (terms_type, version, body, effective_at, reconsent_required) VALUES
   ('TERMS_OF_SERVICE', '1.0', $body$# TripPilot 서비스 이용약관
 
 ## 제1조 (목적)
@@ -486,9 +491,25 @@ TripPilot이 나의 **과거 여행 기록**(방문 기록·회고·여행 스�
 
 동의 상태는 회원 탈퇴 + 30일 유예 후 파기되며, 동의·철회 이력은 법정 증적으로 보존됩니다.
 (과거 기록 자체의 보유는 이 동의와 무관하게 개인정보 처리방침 1항을 따릅니다 — 이 동의는
-"기록의 개인화 활용" 여부만 정합니다.)$body$, TIMESTAMPTZ '2026-01-01 00:00:00+00', false)
+"기록의 개인화 활용" 여부만 정합니다.)$body$, TIMESTAMPTZ '2026-01-01 00:00:00+00', false);
+
+DO $guard$
+DECLARE changed text;
+BEGIN
+  SELECT string_agg(t.terms_type || ' ' || t.version, ', ' ORDER BY t.terms_type, t.version) INTO changed
+  FROM terms_version t JOIN terms_seed s USING (terms_type, version)
+  WHERE t.effective_at <= now() AND (t.body <> s.body OR t.effective_at <> s.effective_at);
+  IF changed IS NOT NULL THEN
+    RAISE EXCEPTION '이미 시행된 약관 판의 본문·시행일이 시드와 다릅니다: % — 시행된 판은 고치지 말고 새 버전을 추가하세요', changed;
+  END IF;
+END
+$guard$;
+
+INSERT INTO terms_version (terms_type, version, body, effective_at, reconsent_required)
+SELECT terms_type, version, body, effective_at, reconsent_required FROM terms_seed
 ON CONFLICT (terms_type, version) DO UPDATE
   SET body = EXCLUDED.body, effective_at = EXCLUDED.effective_at;
+DROP TABLE terms_seed;
 
 -- ── 금칙어 사전 (P8 플레이스홀더) — 활성 버전 정확히 1개(INV-B1) ──
 INSERT INTO banned_word_dictionary (dict_version, entries, active) VALUES
