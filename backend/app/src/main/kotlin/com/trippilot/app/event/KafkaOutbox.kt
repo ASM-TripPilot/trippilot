@@ -9,10 +9,18 @@ import org.apache.kafka.common.config.TopicConfig
 import org.apache.kafka.common.errors.RecordTooLargeException
 import org.apache.kafka.common.errors.SerializationException
 import org.slf4j.LoggerFactory
+import org.springframework.boot.EnvironmentPostProcessor
+import org.springframework.boot.SpringApplication
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty
+import org.springframework.boot.context.properties.bind.Bindable
+import org.springframework.boot.context.properties.bind.Binder
+import org.springframework.boot.kafka.autoconfigure.KafkaAutoConfiguration
+import org.springframework.boot.kafka.autoconfigure.metrics.KafkaMetricsAutoConfiguration
 import org.springframework.beans.factory.annotation.Value
 import org.springframework.context.annotation.Bean
 import org.springframework.context.annotation.Configuration
+import org.springframework.core.env.ConfigurableEnvironment
+import org.springframework.core.env.MapPropertySource
 import org.springframework.kafka.annotation.KafkaListener
 import org.springframework.kafka.config.TopicBuilder
 import org.springframework.kafka.core.KafkaTemplate
@@ -26,7 +34,7 @@ import java.util.concurrent.TimeUnit
 
 /**
  * 아웃박스 → Kafka → 구독자(TRIP-1469). **`trippilot.outbox.broker=kafka`(env `EVENT_BROKER`)일 때만 뜬다** —
- * 기본(none)은 이 파일의 빈이 하나도 없고, 브로커에 연결하지 않는다.
+ * 기본(none)은 이 파일의 빈이 하나도 없고, 브로커에 연결하지 않는다. Boot 의 Kafka 자동 구성도 안 뜬다([KafkaAutoConfigSwitch]).
  *
  * 흐름: 업무 트랜잭션이 아웃박스에 적재(그대로) → [OutboxRelay] 폴링이 [KafkaOutboxBroker] 로 넘기고 브로커 확인 뒤
  * 발행 표시 → [KafkaOutboxListener] 가 같은 구독자([com.trippilot.core.event.OutboxSubscriber])에게 배달.
@@ -190,3 +198,24 @@ class KafkaOutboxListener(private val relay: OutboxRelay, private val broker: Ka
 
 /** 봉투를 못 읽었다 — 재시도해도 같으므로 바로 포기한다. 구독자 안에서 난 예외와 구분하려고 따로 둔다. */
 class UnreadableEnvelope(cause: Throwable) : RuntimeException("Kafka 메시지의 봉투를 읽지 못했습니다", cause)
+
+/**
+ * none 모드에서는 Boot 의 Kafka 자동 구성을 통째로 뺀다. 스타터가 클래스패스에 있으면 KafkaAutoConfiguration·
+ * KafkaMetricsAutoConfiguration 은 조건 없이 떠서 템플릿·팩토리·KafkaAdmin·리스너 레지스트리·메트릭 바인더를 만든다 —
+ * 브로커에 붙지는 않지만 배포에는 브로커가 없으니 뜰 이유가 없다. 두 자동 구성에는 끄는 속성이 없어 제외 목록에 넣는다.
+ * 켜짐 판정은 위 `@ConditionalOnProperty(havingValue = "kafka")` 와 같게(대소문자 무시) 둔다 — 어긋나면 Kafka 모드인데
+ * KafkaTemplate 이 없어 기동이 실패한다. 이미 있는 제외 목록은 살린다. 등록은 META-INF/spring.factories.
+ */
+class KafkaAutoConfigSwitch : EnvironmentPostProcessor {
+    override fun postProcessEnvironment(environment: ConfigurableEnvironment, application: SpringApplication) {
+        if (environment.getProperty(BROKER).equals("kafka", ignoreCase = true)) return
+        val exclude = Binder.get(environment).bind(EXCLUDE, Bindable.listOf(String::class.java)).orElse(null).orEmpty() + KAFKA
+        environment.propertySources.addFirst(MapPropertySource("kafkaOff", mapOf(EXCLUDE to exclude.joinToString(","))))
+    }
+
+    private companion object {
+        const val BROKER = "trippilot.outbox.broker"
+        const val EXCLUDE = "spring.autoconfigure.exclude"
+        val KAFKA = listOf(KafkaAutoConfiguration::class.java.name, KafkaMetricsAutoConfiguration::class.java.name)
+    }
+}

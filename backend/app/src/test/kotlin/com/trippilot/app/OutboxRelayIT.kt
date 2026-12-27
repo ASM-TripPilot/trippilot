@@ -20,6 +20,7 @@ import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.boot.test.context.SpringBootTest
 import org.springframework.boot.test.context.TestConfiguration
+import org.springframework.context.ApplicationContext
 import org.springframework.context.annotation.Bean
 import org.springframework.jdbc.core.JdbcTemplate
 import org.springframework.transaction.PlatformTransactionManager
@@ -70,6 +71,7 @@ class OutboxRelayIT : AbstractPostgresIntegrationTest() {
     @Autowired private lateinit var failing: Failing
     @Autowired private lateinit var subscribers: List<OutboxSubscriber>
     @Autowired private lateinit var txManager: PlatformTransactionManager
+    @Autowired private lateinit var context: ApplicationContext
 
     private val tx by lazy { TransactionTemplate(txManager) }
 
@@ -387,6 +389,14 @@ class OutboxRelayIT : AbstractPostgresIntegrationTest() {
         subscriber.received.map { it.aggregateId } shouldNotContain "주인없음"
     }
 
+
+    @Test
+    fun `폴링 모드에는 Kafka 빈이 하나도 없다 - 자동 구성과 메트릭 바인더까지`() {
+        val kafka = context.beanDefinitionNames.filter { name ->
+            name.contains("kafka", ignoreCase = true) || context.getType(name)?.name?.contains("kafka", ignoreCase = true) == true
+        }
+        kafka shouldBe emptyList()
+    }
 
     private companion object {
         /** 앞에 쌓인 미발행분을 넘어가기 위한 상한. 배치 100 × 이 횟수면 충분하고, 무한 루프도 아니다. */
