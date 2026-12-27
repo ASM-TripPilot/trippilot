@@ -14,8 +14,6 @@ import org.springframework.boot.SpringApplication
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty
 import org.springframework.boot.context.properties.bind.Bindable
 import org.springframework.boot.context.properties.bind.Binder
-import org.springframework.boot.kafka.autoconfigure.KafkaAutoConfiguration
-import org.springframework.boot.kafka.autoconfigure.metrics.KafkaMetricsAutoConfiguration
 import org.springframework.beans.factory.annotation.Value
 import org.springframework.context.annotation.Bean
 import org.springframework.context.annotation.Configuration
@@ -205,6 +203,8 @@ class UnreadableEnvelope(cause: Throwable) : RuntimeException("Kafka 메시지�
  * 브로커에 붙지는 않지만 배포에는 브로커가 없으니 뜰 이유가 없다. 두 자동 구성에는 끄는 속성이 없어 제외 목록에 넣는다.
  * 켜짐 판정은 위 `@ConditionalOnProperty(havingValue = "kafka")` 와 같게(대소문자 무시) 둔다 — 어긋나면 Kafka 모드인데
  * KafkaTemplate 이 없어 기동이 실패한다. 이미 있는 제외 목록은 살린다. 등록은 META-INF/spring.factories.
+ * 이 스위치는 EnvironmentPostProcessor 시점의 환경만 본다 — 설정 파일·환경 변수·`@SpringBootTest(properties)` 는 닿지만,
+ * 그 뒤에 붙는 `@DynamicPropertySource`·컨텍스트 이니셜라이저로 broker=kafka 를 켜면 자동 구성은 이미 빠진 채라 어긋난다.
  */
 class KafkaAutoConfigSwitch : EnvironmentPostProcessor {
     override fun postProcessEnvironment(environment: ConfigurableEnvironment, application: SpringApplication) {
@@ -216,6 +216,11 @@ class KafkaAutoConfigSwitch : EnvironmentPostProcessor {
     private companion object {
         const val BROKER = "trippilot.outbox.broker"
         const val EXCLUDE = "spring.autoconfigure.exclude"
-        val KAFKA = listOf(KafkaAutoConfiguration::class.java.name, KafkaMetricsAutoConfiguration::class.java.name)
+        // 클래스 리터럴이 아니라 이름으로 — 나중에 Kafka 스타터를 빼면 리터럴은 이 클래스 적재부터 NoClassDefFoundError 로
+        // 모든 기동을 깨뜨린다. 없는 이름을 제외 목록에 두는 것은 Boot 가 그냥 넘긴다.
+        val KAFKA = listOf(
+            "org.springframework.boot.kafka.autoconfigure.KafkaAutoConfiguration",
+            "org.springframework.boot.kafka.autoconfigure.metrics.KafkaMetricsAutoConfiguration",
+        )
     }
 }
