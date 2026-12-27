@@ -91,6 +91,11 @@ class PlaceSearchQueryPlanIT : AbstractPostgresIntegrationTest() {
                     others.forEach { st.execute("DROP INDEX \"$it\"") }
                     st.execute("ANALYZE poi")
                     st.execute("SET LOCAL enable_seqscan = off")
+                    // Index Only Scan 은 끈다 — 시군구 집계는 그 길도 탈 수 있는데, 같은 인덱스 조건을 캐스트 없이(`region_code = ($1)::text`)
+                    // 찍어 아래 글자 대조를 벗어난다. 플래너가 그 길을 고르는지는 가시성 맵에 달렸고, 가시성 맵은 앞서 돈 IT 들이 남긴
+                    // 죽은 튜플을 autovacuum 이 치운 뒤에야 찬다 — 그래서 전체 빌드에서만 가끔 빨갰다(CI 2026-12-23·24, 실측: 넣고 지운 행을
+                    // 표 끝에 못 자르게 둔 채 VACUUM 하면 두 단언 모두 결정적으로 빨강). 조건이 인덱스 조건인지는 어느 스캔이든 같다.
+                    st.execute("SET LOCAL enable_indexonlyscan = off")
                     st.execute("SET LOCAL plan_cache_mode = force_generic_plan")
                     st.execute("PREPARE plan_guard($types) AS $sql")
                     st.executeQuery("EXPLAIN EXECUTE plan_guard($values)").use { rs ->
