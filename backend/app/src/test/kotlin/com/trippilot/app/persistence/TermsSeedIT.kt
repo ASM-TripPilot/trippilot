@@ -98,25 +98,21 @@ class TermsSeedIT : AbstractPostgresIntegrationTest() {
     @Test
     fun `시행된 판의 본문을 고친 시드는 실패한다 - 동의한 본문이 배포로 조용히 바뀌지 않는다`() {
         val failure = shouldThrow<SQLException> { replaySeed(edited(seedSql(), "TERMS_OF_SERVICE", "1.0")) }
-        failure.message shouldContain "시드와 다릅니다: TERMS_OF_SERVICE 1.0 —"
+        failure.message shouldContain "$REFUSED: TERMS_OF_SERVICE 1.0 —"
     }
 
     @Test
     fun `시행된 판의 시행일을 옮긴 시드도 실패한다 - 어느 판이 언제 현행이었는지가 바뀐다`() {
-        val sql = seedSql()
-        val at = sql.indexOf(EFFECTIVE_AT, rowStart(sql, "TERMS_OF_SERVICE", "1.0")) + EFFECTIVE_AT.length
-        val moved = sql.substring(0, at) + "2026-02-01 00:00:00+00" + sql.substring(sql.indexOf('\'', at))
-        val failure = shouldThrow<SQLException> { replaySeed(moved) }
-        failure.message shouldContain "시드와 다릅니다: TERMS_OF_SERVICE 1.0 —"
+        val failure = shouldThrow<SQLException> { replaySeed(moved(seedSql(), "TERMS_OF_SERVICE", "1.0", "2026-02-01 00:00:00+00")) }
+        failure.message shouldContain "$REFUSED: TERMS_OF_SERVICE 1.0 —"
     }
+
+    // 아래 둘은 처리방침 1.2 를 "시행 전 판"으로 세운다 — 실제 시행일(2027-01-26)이 지나도 시험의 전제가 안 바뀌게,
+    // DB 행과 시드 양쪽의 시행일을 먼 미래로 옮겨 둔 뒤 잰다.
 
     @Test
     fun `시행 전 판은 시드로 고칠 수 있다`() {
-        // 그 판의 시행일이 지나도 이 시험이 깨지지 않게, 트랜잭션 안에서 시행일을 미래로 옮겨 두고 잰다.
-        val body = replaySeed(
-            edited(seedSql(), "PRIVACY_POLICY", "1.2"),
-            before = "UPDATE terms_version SET effective_at = now() + interval '30 days' WHERE terms_type = 'PRIVACY_POLICY' AND version = '1.2'",
-        ) { conn ->
+        val body = replaySeed(edited(notYetEffective(seedSql()), "PRIVACY_POLICY", "1.2"), before = NOT_YET_EFFECTIVE) { conn ->
             conn.createStatement().use { st ->
                 st.executeQuery("SELECT body FROM terms_version WHERE terms_type = 'PRIVACY_POLICY' AND version = '1.2'")
                     .use { rs -> rs.next(); rs.getString(1) }
@@ -126,8 +122,22 @@ class TermsSeedIT : AbstractPostgresIntegrationTest() {
     }
 
     @Test
-    fun `시드를 그대로 다시 돌리면 통과한다 - 배포마다 R__ 가 다시 돌아도 멈추지 않는다`() {
-        replaySeed(seedSql())
+    fun `시행 전 판의 시행일을 지금 이전으로 당긴 시드는 실패한다 - 공고 없이 소급 시행된다`() {
+        val failure = shouldThrow<SQLException> {
+            replaySeed(moved(seedSql(), "PRIVACY_POLICY", "1.2", "2026-02-01 00:00:00+00"), before = NOT_YET_EFFECTIVE)
+        }
+        failure.message shouldContain "$REFUSED: PRIVACY_POLICY 1.2 —"
+    }
+
+    @Test
+    fun `시드를 그대로 다시 돌리면 통과하고 담아 둔 표는 남지 않는다 - 배포마다 R__ 가 다시 돌아도 멈추지 않는다`() {
+        // 자동 커밋으로 돌리다 중간에 멈춘 찌꺼기 표가 있어도 같다.
+        val left = replaySeed(seedSql(), before = "CREATE TABLE terms_seed (leftover int)") { conn ->
+            conn.createStatement().use { st ->
+                st.executeQuery("SELECT to_regclass('app.terms_seed') IS NULL").use { rs -> rs.next(); rs.getBoolean(1) }
+            }
+        }
+        left shouldBe true
     }
 
     private fun seedSql(): String =
@@ -138,6 +148,14 @@ class TermsSeedIT : AbstractPostgresIntegrationTest() {
         val end = sql.indexOf("\$body\$,", rowStart(sql, type, version))
         return sql.substring(0, end) + EDIT_MARK + sql.substring(end)
     }
+
+    /** `(type, version)` 판의 시행일을 [at] 으로 바꾼 시드. */
+    private fun moved(sql: String, type: String, version: String, at: String): String {
+        val from = sql.indexOf(EFFECTIVE_AT, rowStart(sql, type, version)) + EFFECTIVE_AT.length
+        return sql.substring(0, from) + at + sql.substring(sql.indexOf('\'', from))
+    }
+
+    private fun notYetEffective(sql: String) = moved(sql, "PRIVACY_POLICY", "1.2", FAR_FUTURE)
 
     private fun rowStart(sql: String, type: String, version: String): Int =
         sql.indexOf("('$type', '$version', \$body\$").also { check(it >= 0) { "$type $version 판을 시드에서 못 찾았다 — 시드 형식이 바뀌었으면 시험을 다시 맞출 것" } }
@@ -158,7 +176,7 @@ class TermsSeedIT : AbstractPostgresIntegrationTest() {
             }
         }
 
-    private fun replaySeed(sql: String) = replaySeed(sql) { }
+    private fun replaySeed(sql: String, before: String? = null) = replaySeed(sql, before) { }
 
     /**
      * 리포 안 파일 — 실행 cwd 에 매이지 않게 위로 올라가며 찾는다.
@@ -180,5 +198,9 @@ class TermsSeedIT : AbstractPostgresIntegrationTest() {
     private companion object {
         const val EDIT_MARK = "\n(시드 재적용 시험용 수정)"
         const val EFFECTIVE_AT = "\$body\$, TIMESTAMPTZ '"
+        const val REFUSED = "약관 시드가 시행된 판을 고치거나 시행일을 지금 이전으로 당깁니다"
+        const val FAR_FUTURE = "2999-01-01 00:00:00+00"
+        const val NOT_YET_EFFECTIVE =
+            "UPDATE terms_version SET effective_at = TIMESTAMPTZ '$FAR_FUTURE' WHERE terms_type = 'PRIVACY_POLICY' AND version = '1.2'"
     }
 }

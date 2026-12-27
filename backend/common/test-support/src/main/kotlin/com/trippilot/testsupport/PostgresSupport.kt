@@ -22,12 +22,18 @@ object PostgresSupport {
     /**
      * app_migrate(스키마 소유·마이그레이션) / app_user(런타임) 롤 + app 스키마 생성.
      * search_path 를 app 으로 고정(compose init 대역) — 미한정 SQL/JPA 가 app 스키마를 본다.
+     * 데이터베이스 권한은 운영 bootstrap(deploy/eks/bootstrap.sql — VM 도 restore_db.sh 가 같은 파일을 돌린다)과 같게 회수한다.
+     * 기본값(PUBLIC 에 TEMPORARY)으로 두면 임시 표를 쓰는 시드가 여기선 통과하고 운영에서 permission denied 로
+     * 기동부터 실패한다(2026-12-27 #2179 검수에서 잡힘).
      */
     private fun bootstrapRoles(c: PostgreSQLContainer<*>) {
         DriverManager.getConnection(c.jdbcUrl, c.username, c.password).use { conn ->
             conn.createStatement().use { s ->
                 s.execute("CREATE ROLE app_migrate LOGIN PASSWORD 'app_migrate'")
                 s.execute("CREATE ROLE app_user LOGIN PASSWORD 'app_user'")
+                s.execute("REVOKE CONNECT, TEMPORARY ON DATABASE ${c.databaseName} FROM PUBLIC")
+                s.execute("GRANT CONNECT ON DATABASE ${c.databaseName} TO app_user, app_migrate")
+                s.execute("REVOKE CREATE ON SCHEMA public FROM PUBLIC")
                 s.execute("CREATE SCHEMA IF NOT EXISTS app AUTHORIZATION app_migrate")
                 s.execute("ALTER ROLE app_migrate IN DATABASE ${c.databaseName} SET search_path = app")
                 s.execute("ALTER ROLE app_user IN DATABASE ${c.databaseName} SET search_path = app")

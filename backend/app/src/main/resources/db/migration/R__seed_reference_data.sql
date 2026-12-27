@@ -10,8 +10,12 @@
 -- 단 **이미 시행된 판**(DB 의 effective_at ≤ now)은 사용자가 동의한 본문이라 덮지 않는다 — 시드가 다르면 아래 검사가
 -- 마이그레이션을 실패시켜 배포가 멈춘다. 시행된 판을 고치려면 버전을 올리고 reconsent_required 로 재동의를 받는다
 -- (consent_log FK 가 (type, version) 을 참조한다). 시행 전 판(예: 처리방침 1.2)은 시행일 전까지 여기서 고칠 수 있다.
--- 판 행 `('TYPE', 'x.y', $body$…$body$, TIMESTAMPTZ '…', …)` 의 모양은 법률 페이지 렌더러(backend/scripts/render_legal_pages.py)도 읽는다.
-CREATE TEMP TABLE terms_seed (
+-- 다만 그 시행일을 지금 이전으로 당기지는 못한다(공고 없이 소급 시행된다).
+-- 판 행의 모양(종류·버전·$body$ 본문·TIMESTAMPTZ 시행일 순)은 법률 페이지 렌더러(backend/scripts/render_legal_pages.py)도 읽는다.
+-- 담아 두는 표는 임시 표가 아니라 app 스키마의 일반 표다 — 운영 bootstrap 이 PUBLIC 의 TEMPORARY 를 회수해 임시 표를 못 만든다.
+-- 트랜잭션 안에서 만들고 지우므로 실패하면 같이 롤백된다. 앞의 DROP 은 자동 커밋으로 돌리다 중간에 멈춘 찌꺼기용이다.
+DROP TABLE IF EXISTS terms_seed;
+CREATE TABLE terms_seed (
   terms_type varchar(20), version varchar(40), body text, effective_at timestamptz, reconsent_required boolean
 );
 INSERT INTO terms_seed (terms_type, version, body, effective_at, reconsent_required) VALUES
@@ -498,9 +502,10 @@ DECLARE changed text;
 BEGIN
   SELECT string_agg(t.terms_type || ' ' || t.version, ', ' ORDER BY t.terms_type, t.version) INTO changed
   FROM terms_version t JOIN terms_seed s USING (terms_type, version)
-  WHERE t.effective_at <= now() AND (t.body <> s.body OR t.effective_at <> s.effective_at);
+  WHERE (t.effective_at <= now() AND (t.body <> s.body OR t.effective_at <> s.effective_at))
+     OR (t.effective_at > now() AND s.effective_at <= now());
   IF changed IS NOT NULL THEN
-    RAISE EXCEPTION '이미 시행된 약관 판의 본문·시행일이 시드와 다릅니다: % — 시행된 판은 고치지 말고 새 버전을 추가하세요', changed;
+    RAISE EXCEPTION '약관 시드가 시행된 판을 고치거나 시행일을 지금 이전으로 당깁니다: % — 시행된 판은 그대로 두고 새 버전을 추가하세요', changed;
   END IF;
 END
 $guard$;
