@@ -7,9 +7,19 @@
 -- 온보딩 필수 = 이용약관·개인정보 2종(설계 §7). 나머지는 각 동의 플로우에서 사용.
 -- 같은 (type, version) 이면 본문을 갱신한다(DO UPDATE) — 종전 DO NOTHING 은 이미 심긴
 -- 플레이스홀더 행을 영영 못 고쳤다(QA-2026-09-26 #003 · 09-25 #028 재발의 원인).
--- 본문 개정은 사용자 0명인 지금만 이렇게 한다 — 실사용자가 생기면 버전을 올리고
--- reconsent_required 로 재동의를 받는다(consent_log FK 가 (type, version) 을 참조한다).
-INSERT INTO terms_version (terms_type, version, body, effective_at, reconsent_required) VALUES
+-- 단 **이미 시행된 판**(DB 의 effective_at ≤ now)은 사용자가 동의한 본문이라 덮지 않는다 — 시드가 다르면 아래 검사가
+-- 마이그레이션을 실패시켜 배포가 멈춘다. 시행된 판을 고치려면 버전을 올리고 reconsent_required 로 재동의를 받는다
+-- (consent_log FK 가 (type, version) 을 참조한다). 시행 전 판(예: 처리방침 1.2)은 시행일 전까지 여기서 고칠 수 있다.
+-- 다만 그 시행일을 지금 이전으로 당기지는 못한다(공고 없이 소급 시행된다). 같은 이유로, 판이 이미 하나라도 있는 종류에
+-- 새 판을 지난 시행일로 넣을 수도 없다. 판이 하나도 없는 종류(빈 DB 의 첫 시드)는 지난 시행일 그대로 들어간다.
+-- 판 행의 모양(종류·버전·$body$ 본문·TIMESTAMPTZ 시행일 순)은 법률 페이지 렌더러(backend/scripts/render_legal_pages.py)도 읽는다.
+-- 담아 두는 표는 임시 표가 아니라 app 스키마의 일반 표다 — 운영 bootstrap 이 PUBLIC 의 TEMPORARY 를 회수해 임시 표를 못 만든다.
+-- 트랜잭션 안에서 만들고 지우므로 실패하면 같이 롤백된다. 앞의 DROP 은 자동 커밋으로 돌리다 중간에 멈춘 찌꺼기용이다.
+DROP TABLE IF EXISTS terms_seed;
+CREATE TABLE terms_seed (
+  terms_type varchar(20), version varchar(40), body text, effective_at timestamptz, reconsent_required boolean
+);
+INSERT INTO terms_seed (terms_type, version, body, effective_at, reconsent_required) VALUES
   ('TERMS_OF_SERVICE', '1.0', $body$# TripPilot 서비스 이용약관
 
 ## 제1조 (목적)
@@ -486,9 +496,28 @@ TripPilot이 나의 **과거 여행 기록**(방문 기록·회고·여행 스�
 
 동의 상태는 회원 탈퇴 + 30일 유예 후 파기되며, 동의·철회 이력은 법정 증적으로 보존됩니다.
 (과거 기록 자체의 보유는 이 동의와 무관하게 개인정보 처리방침 1항을 따릅니다 — 이 동의는
-"기록의 개인화 활용" 여부만 정합니다.)$body$, TIMESTAMPTZ '2026-01-01 00:00:00+00', false)
+"기록의 개인화 활용" 여부만 정합니다.)$body$, TIMESTAMPTZ '2026-01-01 00:00:00+00', false);
+
+DO $guard$
+DECLARE changed text;
+BEGIN
+  SELECT string_agg(s.terms_type || ' ' || s.version, ', ' ORDER BY s.terms_type, s.version) INTO changed
+  FROM terms_seed s LEFT JOIN terms_version t USING (terms_type, version)
+  WHERE (t.effective_at <= now() AND (t.body <> s.body OR t.effective_at <> s.effective_at))
+     OR (t.effective_at > now() AND s.effective_at <= now())
+     OR (t.effective_at IS NULL AND s.effective_at <= now()
+         AND EXISTS (SELECT 1 FROM terms_version o WHERE o.terms_type = s.terms_type));
+  IF changed IS NOT NULL THEN
+    RAISE EXCEPTION '약관 시드가 시행된 판을 고치거나 지금 이전 시행일을 새로 매깁니다: % — 시행된 판은 그대로 두고, 새 판·시행 전 판의 시행일은 지금 이후로 두세요', changed;
+  END IF;
+END
+$guard$;
+
+INSERT INTO terms_version (terms_type, version, body, effective_at, reconsent_required)
+SELECT terms_type, version, body, effective_at, reconsent_required FROM terms_seed
 ON CONFLICT (terms_type, version) DO UPDATE
   SET body = EXCLUDED.body, effective_at = EXCLUDED.effective_at;
+DROP TABLE terms_seed;
 
 -- ── 금칙어 사전 (P8 플레이스홀더) — 활성 버전 정확히 1개(INV-B1) ──
 INSERT INTO banned_word_dictionary (dict_version, entries, active) VALUES
