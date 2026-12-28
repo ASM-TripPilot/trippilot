@@ -52,7 +52,7 @@ class SeedDemoScriptIT : AbstractPostgresIntegrationTest() {
         val process = ProcessBuilder(
             python3()!!, script.absolutePath,
             "--token", token,
-            "--base-url", "http://localhost:$port/api/v1",
+            "--base-url", "http://127.0.0.1:$port/api/v1",
         ).redirectErrorStream(true).start()
         val output = process.inputStream.bufferedReader().readText()
         val finished = process.waitFor(SCRIPT_TIMEOUT_SEC, TimeUnit.SECONDS)
