@@ -1,0 +1,2 @@
+# none 모드에서 Kafka 자동 구성을 뺀다(KafkaOutbox.kt 의 KafkaAutoConfigSwitch).
+org.springframework.boot.EnvironmentPostProcessor=com.trippilot.app.event.KafkaAutoConfigSwitch
