@@ -73,6 +73,12 @@
 			hide .*
 		}
 		header Cache-Control "no-cache"
+		# 일정 공유 열람 페이지(/s/{token}) — 검색 노출 금지·토큰이 Referer 로 새지 않게. API 응답(`/api/v1/shared/*`)에도 같은 헤더가 붙는다.
+		# robots.txt Disallow 만 쓰지 않는다: 크롤러가 페이지를 못 읽으면 noindex 도 못 보고, 링크가 퍼졌을 때 주소만 색인될 수 있다.
+		# header 지시문은 try_files 보다 먼저 평가돼 원래 경로(/s/…)로 매칭된다.
+		@shared path /s/*
+		header @shared X-Robots-Tag "noindex, nofollow, noarchive"
+		header @shared Referrer-Policy no-referrer
 	}
 }
 

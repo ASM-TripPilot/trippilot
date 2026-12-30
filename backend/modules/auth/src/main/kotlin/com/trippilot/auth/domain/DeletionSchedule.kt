@@ -64,7 +64,7 @@ data class CascadeSummary(
                 // U1 — 등록·저장 숙소·장소
                 "SAVED_STAY", "SAVED_PLACE",
                 // U3 — 여행·일정(trip 연쇄로 목적지·거점·필수방문지·일정·리비전까지)
-                "TRIP", "ITINERARY", "GENERATION_SESSION",
+                "TRIP", "ITINERARY", "GENERATION_SESSION", "TRIP_SHARE",
                 // U5 — 방문 기록·사진 메타·메모(trip 연쇄)
                 "VISIT_CHECK", "VISIT_PHOTO_META", "VISIT_MEMO",
                 // U5 — 회고·요약·스타일 분석
