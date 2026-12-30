@@ -24,7 +24,9 @@ develop ──●────●────●────●────●─
 feature/TRIP-123-…  fix/TRIP-456-…  feature/TRIP-789-…
 ```
 
-1. Jira 이슈 확인 → `develop`에서 작업 브랜치 분기
+> **2026-12-31부터 Jira 이슈 없이 진행한다(사용자 결정).** 이슈가 없으면 브랜치명은 `feature/설명`·`fix/설명` 처럼 키 없이 짓는다. 아래 `TRIP-123` 표기는 이슈가 있을 때의 형식이다.
+
+1. (이슈가 있으면 확인) → `develop`에서 작업 브랜치 분기
 2. 작업 완료 → PR로 `develop`에 머지
 3. `develop`에서 통합 검증
 4. 릴리즈 시점에 `develop` → `main` PR
