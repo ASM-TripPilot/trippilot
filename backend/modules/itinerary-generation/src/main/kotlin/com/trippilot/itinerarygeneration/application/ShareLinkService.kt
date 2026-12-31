@@ -2,6 +2,7 @@ package com.trippilot.itinerarygeneration.application
 
 import com.trippilot.accommodationsearch.api.CuratedStayFacade
 import com.trippilot.accommodationsearch.api.CuratedStayView
+import com.trippilot.auth.api.AccountStatusFacade
 import com.trippilot.core.error.ConflictDetected
 import com.trippilot.core.error.ResourceNotFound
 import com.trippilot.itinerarygeneration.domain.GenerationState
@@ -42,6 +43,7 @@ class ShareLinkService(
     private val surfaces: SlotSurfaceAssembler,
     private val curated: CuratedStayFacade,
     private val shares: ShareStore,
+    private val accounts: AccountStatusFacade,
 ) {
     /** @return 토큰 원문(이 호출에서만 존재)과 행. */
     @Transactional
@@ -77,7 +79,10 @@ class ShareLinkService(
     fun view(token: String): SharedView {
         if (!TOKEN.matches(token)) throw ResourceNotFound()
         val share = shares.findByHash(sha256(token)) ?: throw ResourceNotFound()
-        tripOwners.findOwnedPeriod(share.tripId) ?: throw ResourceNotFound() // 소프트 삭제된 여행
+        val owned = tripOwners.findOwnedPeriod(share.tripId) ?: throw ResourceNotFound() // 소프트 삭제된 여행
+        // 탈퇴를 요청하면 세션은 즉시 폐기되는데 공개 링크만 유예 30일 동안 살아 있으면 안 된다. 정지 계정도 같다.
+        // 풀리면(철회·정지 해제) 링크는 그대로 다시 열린다 — 행을 지우지 않는다.
+        if (accounts.isDeletionPending(owned.accountId) || accounts.isFullySuspended(owned.accountId)) throw ResourceNotFound()
         val itinerary = itineraries.findByTrip(share.tripId).firstOrNull()
             ?.takeIf { it.generationState == GenerationState.COMPLETE } ?: throw ResourceNotFound()
         return SharedView(

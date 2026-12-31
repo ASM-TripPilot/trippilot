@@ -24,7 +24,7 @@ import java.util.UUID
  * 일정 공유 — 소유자용 켜기/끄기/상태(`/trips/{id}/share`)와 **비로그인 열람**(`/shared/{token}`).
  *
  * 열람 응답은 [SharedItineraryResponse] 라는 **별도 모양**이다. `ItineraryResponse` 를 가리는 방식이 아니라서
- * 일정 응답에 필드가 늘어도 공유로 새지 않는다(`SharedItineraryContractTest` 가 필드 목록을 잠근다).
+ * 일정 응답에 필드가 늘어도 공유로 새지 않는다(`SharedItineraryResponseTest` 가 필드 목록을 잠그고, `ShareApiIT` 가 실 응답을 단언한다).
  */
 @RestController
 @RequestMapping("/api/v1")
@@ -103,19 +103,26 @@ data class SharedItineraryResponse(
                 label = label,
                 // 달력 날짜는 싣지 않는다 — Day N 만. 공개 장소 표면이 없는 슬롯(사용자 지정 장소 등)은 빠진다.
                 days = i.days.mapIndexed { idx, d ->
-                    SharedDayResponse(
-                        day = idx + 1,
-                        slots = d.slots.mapNotNull { s ->
-                            val f = surfaces[s.sourcePoiId] ?: return@mapNotNull null
-                            SharedSlotResponse(
-                                startAt = s.startAt, endAt = s.endAt, endsNextDay = s.endsNextDay,
-                                distanceRange = s.distanceRange,
-                                nameKo = f.nameKo, lat = f.lat, lng = f.lng, category = f.category,
-                                openingHours = f.openingHours, imageUrl = f.imageUrl, imageLicense = f.imageLicense,
-                                tags = f.tags,
-                            )
-                        },
-                    )
+                    // 거리 문자열은 "직전 지점에서" 잰 값이다. 각 날 첫 슬롯의 직전 지점은 그 날의 기준점 — 생성에서는 숙소,
+                    // 재계획에서는 사용자의 현재 위치다. 둘 다 비공개라, 여러 날의 첫 슬롯 거리를 겹치면 위치를 좁힐 수 있다.
+                    // 그래서 첫 슬롯과, 직전 슬롯이 공개 표면이 없어 빠진(=기준점이 숨은) 슬롯의 거리는 싣지 않는다.
+                    var prevShown = false
+                    val slots = d.slots.mapNotNull { s ->
+                        val f = surfaces[s.sourcePoiId]
+                        if (f == null) {
+                            prevShown = false
+                            return@mapNotNull null
+                        }
+                        SharedSlotResponse(
+                            startAt = s.startAt, endAt = s.endAt, endsNextDay = s.endsNextDay,
+                            distanceRange = if (prevShown) s.distanceRange else null,
+                            nameKo = f.nameKo, lat = f.lat, lng = f.lng, category = f.category,
+                            openingHours = f.openingHours, imageUrl = f.imageUrl, imageLicense = f.imageLicense,
+                            tags = f.tags,
+                        ).also { prevShown = true }
+                    }
+                    // 달력 날짜는 싣지 않는다 — Day N 만. 공개 장소 표면이 없는 슬롯(사용자 지정 장소 등)은 빠진다.
+                    SharedDayResponse(day = idx + 1, slots = slots)
                 },
                 stays = stays.map { SharedStayResponse(it.rank, it.stayId, it.name, it.address, it.imageUrl) },
             )
