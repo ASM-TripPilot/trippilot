@@ -151,16 +151,11 @@ export function SharedItineraryPage({
             />
           </View>
         ) : null}
-        {/* v1 은 복사 기능이 없다 — 로그인으로만 보낸다(토큰은 쿼리로 실어 둔다). 로그인 상태면 (auth) 그룹이 닫혀 있어 버튼을 안 둔다. */}
+        {/* v1 은 복사 기능이 없다 — 로그인으로만 보낸다. 토큰은 싣지 않는다: 읽는 쪽이 없어 주소창·브라우저 기록에 노출만 늘린다(복사 기능을 만들 때 다시 싣는다). 로그인 상태면 (auth) 그룹이 닫혀 있어 버튼을 안 둔다. */}
         {isGuest ? (
           <Button
             testID="shared-itinerary-copy"
-            onPress={guardPress(() =>
-              router.push({
-                pathname: '/(auth)/login',
-                params: { share: token },
-              })
-            )}
+            onPress={guardPress(() => router.push('/(auth)/login'))}
           >
             내 걸로 복사
           </Button>

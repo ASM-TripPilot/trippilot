@@ -263,14 +263,12 @@ describe('SharedItineraryPage', () => {
     expect(q.get('utm_campaign')).toBe('winter');
   });
 
-  it('비로그인은 내 걸로 복사 → 로그인(토큰을 쿼리로)', async () => {
+  it('비로그인은 내 걸로 복사 → 로그인(토큰은 싣지 않는다 — 읽는 쪽이 없어 주소창·기록에 노출만 는다)', async () => {
     serveShared(shared());
     renderPage();
     fireEvent.press(await screen.findByTestId('shared-itinerary-copy'));
-    expect(routerSpies.push).toHaveBeenCalledWith({
-      pathname: '/(auth)/login',
-      params: { share: TOKEN },
-    });
+    expect(routerSpies.push).toHaveBeenCalledWith('/(auth)/login');
+    expect(JSON.stringify(routerSpies.push.mock.calls)).not.toContain(TOKEN);
   });
 
   it('로그인 상태에는 내 걸로 복사 버튼이 없다', async () => {
