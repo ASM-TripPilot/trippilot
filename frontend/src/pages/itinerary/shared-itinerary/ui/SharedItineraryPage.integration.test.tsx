@@ -1,6 +1,8 @@
+import { focusManager } from '@tanstack/react-query';
 import * as Linking from 'expo-linking';
 import { http, HttpResponse } from 'msw';
 import {
+  act,
   fireEvent,
   render,
   screen,
@@ -24,7 +26,7 @@ import { SharedItineraryPage } from '..';
  *  - 인기 숙소가 비면 줄이 숨고, 있으면 카드 → 제휴 고지 시트 → 아웃바운드 URL 에 `src=share` 가 실린다.
  *  - 404 는 "링크가 없거나 공유가 중단됐어요", 그 밖 실패는 재시도 가능한 얼굴이다(INV-4).
  *  - URL 의 src·utm_* 가 그대로 `GET /shared/{token}` 쿼리가 된다.
- *  - 비로그인에서만 '내 걸로 복사' 가 있고 로그인(토큰을 쿼리로 실어)으로 보낸다.
+ *  - 비로그인에서만 '내 걸로 복사' 가 있고 로그인으로 보낸다(토큰은 싣지 않는다).
  */
 
 jest.mock('expo-router', () =>
@@ -215,6 +217,34 @@ describe('SharedItineraryPage', () => {
     expect(await screen.findByTestId('shared-itinerary-label')).toBeTruthy();
   });
 
+  it('탭에 다시 들어와도 다시 부르지 않는다 — 서버가 열람 통계를 한 건씩 더하기 때문이다', async () => {
+    serveShared(shared());
+    renderPage();
+    await screen.findByTestId('shared-itinerary-label');
+    expect(requestedUrls).toHaveLength(1);
+
+    act(() => focusManager.setFocused(false));
+    act(() => focusManager.setFocused(true));
+    await new Promise((r) => setTimeout(r, 50));
+
+    expect(requestedUrls).toHaveLength(1);
+  });
+
+  it.each(['../me', '..%2Fme', 'short', `${TOKEN}x`, ''])(
+    '모양이 틀린 토큰(%j)은 요청을 보내지 않고 404 안내를 그린다',
+    async (bad) => {
+      serveShared(shared());
+      render(<SharedItineraryPage token={bad} tracking={{}} />, {
+        wrapper: createGcZeroWrapper(),
+      });
+
+      expect(
+        await screen.findByTestId('shared-itinerary-notfound')
+      ).toBeTruthy();
+      expect(requestedUrls).toHaveLength(0);
+    }
+  );
+
   it('src·utm 쿼리를 그대로 서버에 넘긴다', async () => {
     serveShared(shared());
     renderPage({
@@ -233,14 +263,12 @@ describe('SharedItineraryPage', () => {
     expect(q.get('utm_campaign')).toBe('winter');
   });
 
-  it('비로그인은 내 걸로 복사 → 로그인(토큰을 쿼리로)', async () => {
+  it('비로그인은 내 걸로 복사 → 로그인(토큰은 싣지 않는다 — 읽는 쪽이 없어 주소창·기록에 노출만 는다)', async () => {
     serveShared(shared());
     renderPage();
     fireEvent.press(await screen.findByTestId('shared-itinerary-copy'));
-    expect(routerSpies.push).toHaveBeenCalledWith({
-      pathname: '/(auth)/login',
-      params: { share: TOKEN },
-    });
+    expect(routerSpies.push).toHaveBeenCalledWith('/(auth)/login');
+    expect(JSON.stringify(routerSpies.push.mock.calls)).not.toContain(TOKEN);
   });
 
   it('로그인 상태에는 내 걸로 복사 버튼이 없다', async () => {
