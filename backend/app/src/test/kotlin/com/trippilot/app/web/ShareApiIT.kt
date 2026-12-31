@@ -179,6 +179,27 @@ class ShareApiIT : AbstractPostgresIntegrationTest() {
     }
 
     @Test
+    fun `탈퇴 유예·전면 정지 계정의 링크는 열리지 않고 풀리면 다시 열린다`() {
+        val owner = newAccountToken()
+        val trip = completeItinerary(owner)
+        val shareToken = enable(owner, trip)
+        fun setAccount(set: String) = jdbc.update(
+            "UPDATE account SET $set WHERE account_id = (SELECT account_id FROM trip WHERE trip_id = ?::uuid)", trip,
+        )
+        fun open() = call(HttpMethod.GET, "/api/v1/shared/$shareToken", null).status
+
+        open() shouldBe 200
+        setAccount("status = 'DELETION_PENDING'")
+        open() shouldBe 404 // 탈퇴를 요청하면 세션은 즉시 폐기되는데 공개 링크만 30일 살아 있으면 안 된다
+        setAccount("status = 'ACTIVE'")
+        open() shouldBe 200
+        setAccount("sanction_status = 'FULLY_SUSPENDED'")
+        open() shouldBe 404
+        setAccount("sanction_status = 'NONE'")
+        open() shouldBe 200
+    }
+
+    @Test
     fun `열람 집계 — 모양이 맞는 유입 값만 남고 틀린 값은 버려도 열람은 된다`() {
         val owner = newAccountToken()
         val trip = completeItinerary(owner)

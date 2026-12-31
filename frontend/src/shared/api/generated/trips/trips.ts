@@ -6122,7 +6122,7 @@ export function useGetTripsTripIdShare<
 }
 
 /**
- * 비로그인으로 읽기 전용 열람이 되는 링크를 만든다. **토큰은 이 응답에서만 보인다** — 서버는 해시만 가진다. 링크 주소는 클라이언트가 `{웹 주소}/s/{token}` 으로 만든다. 일정이 없거나 생성이 끝나지 않았으면(generationState≠COMPLETE) 409.
+ * 비로그인으로 읽기 전용 열람이 되는 링크를 만든다. **토큰은 이 응답에서만 보인다** — 서버는 해시만 가진다. 링크 주소는 클라이언트가 `{웹 주소}/s/{token}` 으로 만든다. 생성된 일정이 없으면 404(`GET /trips/{tripId}/itinerary` 와 같다), 일정은 있으나 생성이 끝나지 않았으면(generationState≠COMPLETE) 409.
  * @summary 일정 공유 켜기 — 새 링크 발급(이미 켜져 있으면 옛 링크는 즉시 죽고 새 링크가 된다)
  */
 export const postTripsTripIdShare = (tripId: string, signal?: AbortSignal) => {
@@ -6282,7 +6282,7 @@ export const useDeleteTripsTripIdShare = <TError = void, TContext = unknown>(
   );
 };
 /**
- * 링크를 가진 누구나 본다. **보이는 것**: 목적지 라벨·N박M일·Day 별 장소(이름·좌표·분류·사진·영업시간·시각·거리 문자열)· 인기 숙소(목적지 도시 것, 없으면 빈 배열). **숨기는 것**: 작성자·여행 제목·달력 날짜·숙소·방문 기록·메모· AI 선정 이유·내부 ID·차선책. 시각은 솔버 검증값(INV-2), 소요시간은 없다(INV-3). 없는 토큰·끈 링크·삭제된 여행·생성이 끝나지 않은 일정은 **같은 404** 다(존재 은닉). 응답에 `X-Robots-Tag: noindex, nofollow, noarchive` · `Cache-Control: no-store` · `Referrer-Policy: no-referrer`. 숙소 클릭은 `/stays/{stayId}/outbound?src=share` 로 보낸다(이미 비로그인 허용).
+ * 링크를 가진 누구나 본다. **보이는 것**: 목적지 라벨·N박M일·Day 별 장소(이름·좌표·분류·사진·영업시간·시각·거리 문자열)· 인기 숙소(목적지 도시 것, 없으면 빈 배열). **숨기는 것**: 작성자·여행 제목·달력 날짜·숙소·방문 기록·메모· AI 선정 이유·내부 ID·차선책. 시각은 솔버 검증값(INV-2), 소요시간은 없다(INV-3). 거리 문자열은 **각 날 첫 슬롯에는 싣지 않는다** — 그 거리의 기준점이 숙소나 재계획 시점의 현재 위치(비공개)라서다. 직전 슬롯이 공개 표면이 없어 빠진 슬롯도 같다. 계정이 탈퇴 유예·전면 정지 중이면 링크는 같은 404 다(풀리면 그대로 다시 열린다). 없는 토큰·끈 링크·삭제된 여행·생성이 끝나지 않은 일정은 **같은 404** 다(존재 은닉). 응답에 `X-Robots-Tag: noindex, nofollow, noarchive` · `Cache-Control: no-store` · `Referrer-Policy: no-referrer`. 숙소 클릭은 `/stays/{stayId}/outbound?src=share` 로 보낸다(이미 비로그인 허용).
  * @summary 공유 일정 열람(비로그인·읽기 전용)
  */
 export const getSharedToken = (
