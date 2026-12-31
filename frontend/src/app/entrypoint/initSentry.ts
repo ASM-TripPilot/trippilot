@@ -20,7 +20,7 @@ const SENSITIVE_KEYS = new Set([
   'lng',
   'latitude',
   'longitude',
-  'share', // 로그인 화면으로 가는 `?share=<공유 토큰>`
+  'share', // 공유 토큰을 싣는 `?share=<공유 토큰>` — 지금 앱은 안 싣지만(복사 기능 전) 옛 링크·복사 기능이 붙을 때를 위해 남긴다
 ]);
 
 function normalizeKey(key: string): string {

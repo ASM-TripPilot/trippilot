@@ -16,6 +16,9 @@ import { guardPress } from '@/shared/lib/pressGuard';
 import { Button } from '@/shared/ui/Button';
 import { PoiPhoto } from '@/shared/ui/PoiPhoto';
 
+/** 서버가 내는 공유 토큰 모양(22자 base64url) — 백엔드 `ShareLinkService.TOKEN` 과 같다. */
+const SHARE_TOKEN = /^[A-Za-z0-9_-]{22}$/;
+
 /**
  * 공유 일정 열람 배선(비로그인·읽기 전용). `GET /shared/{token}` 한 번이 일정·인기 숙소를 다 준다.
  *
@@ -26,9 +29,6 @@ import { PoiPhoto } from '@/shared/ui/PoiPhoto';
  * - **noindex**: 웹에서만 `<meta robots>` 를 단다(SPA 라 크롤러가 JS 를 안 돌리면 이 태그는 안 보인다 — 진짜 막는 건 서버의
  *   `X-Robots-Tag`). 네이티브엔 Head 가 의미 없다(Apple 핸드오프로 색인되지 않게 아예 안 그린다).
  */
-/** 서버가 내는 공유 토큰 모양(22자 base64url) — 백엔드 `ShareLinkService.TOKEN` 과 같다. */
-const SHARE_TOKEN = /^[A-Za-z0-9_-]{22}$/;
-
 export function SharedItineraryPage({
   token,
   tracking,
