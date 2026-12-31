@@ -10,7 +10,6 @@ import { isNotFound, useAccessToken } from '@/shared/api';
 import { useGetSharedToken } from '@/shared/api/index.hooks';
 import type {
   GetSharedTokenParams,
-  ImageLicense,
   SharedSlot,
 } from '@/shared/api/index.schemas';
 import { guardPress } from '@/shared/lib/pressGuard';
@@ -27,6 +26,9 @@ import { PoiPhoto } from '@/shared/ui/PoiPhoto';
  * - **noindex**: 웹에서만 `<meta robots>` 를 단다(SPA 라 크롤러가 JS 를 안 돌리면 이 태그는 안 보인다 — 진짜 막는 건 서버의
  *   `X-Robots-Tag`). 네이티브엔 Head 가 의미 없다(Apple 핸드오프로 색인되지 않게 아예 안 그린다).
  */
+/** 서버가 내는 공유 토큰 모양(22자 base64url) — 백엔드 `ShareLinkService.TOKEN` 과 같다. */
+const SHARE_TOKEN = /^[A-Za-z0-9_-]{22}$/;
+
 export function SharedItineraryPage({
   token,
   tracking,
@@ -37,7 +39,18 @@ export function SharedItineraryPage({
   const router = useRouter();
   const isGuest = useAccessToken() === null;
   // 자동 재시도 끔 — 404 도 기본 재시도 지연 뒤에야 안내가 뜬다. 재시도는 버튼이 맡는다.
-  const query = useGetSharedToken(token, tracking, { query: { retry: false } });
+  // 서버는 열람(GET)마다 통계 한 건을 더한다 — 탭에 다시 들어오거나 네트워크가 돌아올 때 자동으로 다시 부르면 열람 수가 부풀려진다.
+  // 재시도는 버튼이 맡는다. 토큰 모양이 틀리면 요청 자체를 보내지 않는다(`..%2Fme` 가 디코딩돼 다른 경로로 새는 것을 막는다).
+  const validToken = SHARE_TOKEN.test(token);
+  const query = useGetSharedToken(token, tracking, {
+    query: {
+      enabled: validToken,
+      retry: false,
+      staleTime: Infinity,
+      refetchOnWindowFocus: false,
+      refetchOnReconnect: false,
+    },
+  });
   const outbound = useStayOutboundFlow('share');
 
   const head =
@@ -47,17 +60,8 @@ export function SharedItineraryPage({
       </Head>
     ) : null;
 
-  if (query.isPending) {
-    return (
-      <SafeAreaView edges={['top', 'bottom']} style={{ flex: 1 }}>
-        {head}
-        <View testID="shared-itinerary-loading" className="flex-1 bg-canvas" />
-      </SafeAreaView>
-    );
-  }
-
-  if (query.isError) {
-    const gone = isNotFound(query.error);
+  if (!validToken || query.isError) {
+    const gone = !validToken || isNotFound(query.error);
     return (
       <SafeAreaView edges={['top', 'bottom']} style={{ flex: 1 }}>
         {head}
@@ -82,6 +86,15 @@ export function SharedItineraryPage({
             </Button>
           )}
         </View>
+      </SafeAreaView>
+    );
+  }
+
+  if (query.isPending) {
+    return (
+      <SafeAreaView edges={['top', 'bottom']} style={{ flex: 1 }}>
+        {head}
+        <View testID="shared-itinerary-loading" className="flex-1 bg-canvas" />
       </SafeAreaView>
     );
   }
@@ -160,11 +173,6 @@ export function SharedItineraryPage({
   );
 }
 
-/** 서버가 `ImageLicense` 를 enum 으로 선언하지 않아(`string`) 아는 값만 통과시킨다. */
-function licenseOf(raw: string | null | undefined): ImageLicense | null {
-  return raw === 'TYPE1' || raw === 'TYPE3' ? raw : null;
-}
-
 function SharedSlotRow({
   slot,
   testID,
@@ -181,7 +189,7 @@ function SharedSlotRow({
     >
       <PoiPhoto
         imageUrl={slot.imageUrl}
-        imageLicense={licenseOf(slot.imageLicense)}
+        imageLicense={slot.imageLicense}
         surface="thumb"
         category={slot.category}
         cachePolicy="memory-disk"

@@ -1,6 +1,8 @@
+import { focusManager } from '@tanstack/react-query';
 import * as Linking from 'expo-linking';
 import { http, HttpResponse } from 'msw';
 import {
+  act,
   fireEvent,
   render,
   screen,
@@ -214,6 +216,34 @@ describe('SharedItineraryPage', () => {
     fireEvent.press(screen.getByTestId('shared-itinerary-retry'));
     expect(await screen.findByTestId('shared-itinerary-label')).toBeTruthy();
   });
+
+  it('탭에 다시 들어와도 다시 부르지 않는다 — 서버가 열람 통계를 한 건씩 더하기 때문이다', async () => {
+    serveShared(shared());
+    renderPage();
+    await screen.findByTestId('shared-itinerary-label');
+    expect(requestedUrls).toHaveLength(1);
+
+    act(() => focusManager.setFocused(false));
+    act(() => focusManager.setFocused(true));
+    await new Promise((r) => setTimeout(r, 50));
+
+    expect(requestedUrls).toHaveLength(1);
+  });
+
+  it.each(['../me', '..%2Fme', 'short', `${TOKEN}x`, ''])(
+    '모양이 틀린 토큰(%j)은 요청을 보내지 않고 404 안내를 그린다',
+    async (bad) => {
+      serveShared(shared());
+      render(<SharedItineraryPage token={bad} tracking={{}} />, {
+        wrapper: createGcZeroWrapper(),
+      });
+
+      expect(
+        await screen.findByTestId('shared-itinerary-notfound')
+      ).toBeTruthy();
+      expect(requestedUrls).toHaveLength(0);
+    }
+  );
 
   it('src·utm 쿼리를 그대로 서버에 넘긴다', async () => {
     serveShared(shared());
