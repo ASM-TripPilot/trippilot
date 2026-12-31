@@ -121,7 +121,6 @@ data class SharedItineraryResponse(
                             tags = f.tags,
                         ).also { prevShown = true }
                     }
-                    // 달력 날짜는 싣지 않는다 — Day N 만. 공개 장소 표면이 없는 슬롯(사용자 지정 장소 등)은 빠진다.
                     SharedDayResponse(day = idx + 1, slots = slots)
                 },
                 stays = stays.map { SharedStayResponse(it.rank, it.stayId, it.name, it.address, it.imageUrl) },
