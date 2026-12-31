@@ -42,6 +42,7 @@ export const OUTBOUND_SRCS = [
   'itinerary',
   'assistant',
   'trip-new',
+  'share',
 ] as const;
 export type OutboundSrc = (typeof OUTBOUND_SRCS)[number];
 

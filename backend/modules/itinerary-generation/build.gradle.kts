@@ -15,6 +15,7 @@ dependencies {
     implementation(project(":modules:profile"))         // R1: profile.api(PreferenceFacade)만 — 취향 7축·예산등급
     implementation(project(":modules:saved-accommodation")) // R1: saved-accommodation.api(BaseAnchorFacade)만 — 거점 좌표 앵커
     implementation(project(":modules:place-data"))      // R1: place-data.api(CandidatePoolPort)만 — Fake 에이전트가 실 ACTIVE 후보 emit
+    implementation(project(":modules:accommodation-search")) // R1: accommodation-search.api(CuratedStayFacade)만 — 공유 열람의 인기 숙소 줄
     implementation(libs.spring.boot.starter.data.jpa)  // out/persistence — itinerary/day/slot
     implementation(libs.spring.boot.starter.web)
     implementation(libs.spring.boot.starter.validation)        // adapter/in/web — 생성 API + RestClient(AI 경계 호출)

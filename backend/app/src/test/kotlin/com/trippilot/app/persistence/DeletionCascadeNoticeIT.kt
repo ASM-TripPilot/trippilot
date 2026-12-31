@@ -87,7 +87,7 @@ class DeletionCascadeNoticeIT : AbstractPostgresIntegrationTest() {
     @Test
     fun `trip 연쇄 하위 범주도 고지에 있다 — BR-U6-25 의 열거 그대로`() {
         val notice = CascadeSummary.forAccount().purgeScheduled
-        listOf("VISIT_CHECK", "VISIT_PHOTO_META", "VISIT_MEMO", "REFLECTION", "TRIP_SUMMARY", "ITINERARY")
+        listOf("VISIT_CHECK", "VISIT_PHOTO_META", "VISIT_MEMO", "REFLECTION", "TRIP_SUMMARY", "ITINERARY", "TRIP_SHARE")
             .forEach { notice shouldContain it }
     }
 
