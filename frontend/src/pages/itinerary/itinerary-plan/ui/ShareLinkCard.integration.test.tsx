@@ -11,6 +11,9 @@ import { server } from '@/mocks/server';
 import { BASE } from '@/test-support/apiBase';
 import { createGcZeroWrapper } from '@/test-support/queryRender';
 
+import { copyText } from '@/shared/clipboard';
+import { showToast } from '@/shared/ui/Toast';
+
 import { ShareLinkCard } from './ShareLinkCard';
 
 /**
@@ -22,6 +25,7 @@ import { ShareLinkCard } from './ShareLinkCard';
  */
 
 jest.mock('@/shared/ui/Toast', () => ({ showToast: jest.fn() }));
+jest.mock('@/shared/clipboard', () => ({ copyText: jest.fn() }));
 
 const TRIP = 'trip-1';
 const URL_RE = /^https:\/\/app\.trippilot\.co\.kr\/s\/Zk3p9Q2v7XbYtR1sLm0aWg$/;
@@ -36,6 +40,8 @@ beforeEach(() => {
   enabled = false;
   calls = [];
   jest.spyOn(Share, 'share').mockResolvedValue({ action: 'sharedAction' });
+  (copyText as jest.Mock).mockReset().mockResolvedValue(true);
+  (showToast as jest.Mock).mockClear();
   server.use(
     http.get(`${BASE}/trips/${TRIP}/share`, () =>
       HttpResponse.json({
@@ -114,5 +120,43 @@ describe('ShareLinkCard', () => {
       expect(screen.getByTestId('itinerary-share-hidden')).toBeTruthy()
     );
     expect(screen.queryByTestId('itinerary-share-create')).toBeNull();
+  });
+
+  it('만든 직후 링크 복사 버튼이 링크를 클립보드로 복사하고 성공 토스트를 띄운다', async () => {
+    renderCard();
+    fireEvent.press(await screen.findByTestId('itinerary-share-create'));
+    fireEvent.press(await screen.findByTestId('itinerary-share-copy'));
+
+    await waitFor(() => expect(copyText).toHaveBeenCalledTimes(1));
+    expect((copyText as jest.Mock).mock.calls[0][0]).toMatch(URL_RE);
+    await waitFor(() =>
+      expect(showToast).toHaveBeenCalledWith(
+        expect.objectContaining({ testID: 'itinerary-share-copied' })
+      )
+    );
+  });
+
+  it('복사가 안 되면 성공이라고 말하지 않고, 링크 글자는 그대로 남는다(INV-4)', async () => {
+    (copyText as jest.Mock).mockResolvedValue(false);
+    renderCard();
+    fireEvent.press(await screen.findByTestId('itinerary-share-create'));
+    fireEvent.press(await screen.findByTestId('itinerary-share-copy'));
+
+    await waitFor(() =>
+      expect(showToast).toHaveBeenCalledWith(
+        expect.objectContaining({ testID: 'itinerary-share-copy-failed' })
+      )
+    );
+    expect(showToast).not.toHaveBeenCalledWith(
+      expect.objectContaining({ testID: 'itinerary-share-copied' })
+    );
+    expect(screen.getByTestId('itinerary-share-url')).toHaveTextContent(URL_RE);
+  });
+
+  it('링크를 갖고 있지 않으면(이미 켜진 채 다시 들어옴) 복사 버튼이 없다 — 서버도 원문을 모른다', async () => {
+    enabled = true;
+    renderCard();
+    expect(await screen.findByText('링크로 공유 중이에요')).toBeTruthy();
+    expect(screen.queryByTestId('itinerary-share-copy')).toBeNull();
   });
 });

@@ -8,6 +8,7 @@ import {
   useGetTripsTripIdShare,
   usePostTripsTripIdShare,
 } from '@/shared/api/index.hooks';
+import { copyText } from '@/shared/clipboard';
 import { Button } from '@/shared/ui/Button';
 import { showToast } from '@/shared/ui/Toast';
 
@@ -38,6 +39,25 @@ export function ShareLinkCard({ tripId }: { tripId: string }): ReactElement {
         testID: 'itinerary-share-open-failed',
       });
     }
+  }
+
+  // 웹은 공유 창이 없는 브라우저가 많다(데스크톱) — 복사가 주 경로다. 웹 복사는 사용자 클릭 안에서만 허용돼 `copyText` 가 첫 동작이다(앞에 await 없음).
+  // 복사되지 않았는데 「복사했어요」를 띄우지 않는다(INV-4) — false·reject 모두 실패 토스트 하나, 링크 글자는 그대로 남는다.
+  async function handleCopy(url: string): Promise<void> {
+    let copied = false;
+    try {
+      copied = await copyText(url);
+    } catch {
+      copied = false;
+    }
+    showToast(
+      copied
+        ? { message: '링크를 복사했어요', testID: 'itinerary-share-copied' }
+        : {
+            message: '복사하지 못했어요. 아래 링크를 직접 선택해 복사해 주세요',
+            testID: 'itinerary-share-copy-failed',
+          }
+    );
   }
 
   function handleCreate(): void {
@@ -102,6 +122,17 @@ export function ShareLinkCard({ tripId }: { tripId: string }): ReactElement {
         >
           {freshUrl}
         </Text>
+      ) : null}
+      {freshUrl !== null ? (
+        <Button
+          testID="itinerary-share-copy"
+          size="md"
+          variant="primary"
+          disabled={busy}
+          onPress={() => void handleCopy(freshUrl)}
+        >
+          링크 복사
+        </Button>
       ) : null}
       {freshUrl !== null ? (
         <Button
