@@ -439,6 +439,57 @@ describe('initSentry — beforeSend 토큰·PII 스크러빙 (TRIP-1742)', () =>
     });
   });
 
+  // 공유 링크 토큰(22자 base64url)은 경로에 실린다 — 일정 공유 열람 `/s/{token}` · API `/shared/{token}`. 링크가 곧 권한이다.
+  const SHARE = 'Zk3p9Q2v7XbYtR1sLm0aWg';
+
+  it('S11 · 공유 토큰은 웹 location·history breadcrumb·fetch breadcrumb·오류 문구의 경로에서 지운다', async () => {
+    const out = await scrub<{
+      request: { url: string };
+      message: string;
+      breadcrumbs: { data: Record<string, string> }[];
+    }>({
+      message: `GET /api/v1/shared/${SHARE} failed`,
+      request: { url: `https://app.trippilot.co.kr/s/${SHARE}?src=share#x` },
+      breadcrumbs: [
+        {
+          category: 'navigation',
+          data: { from: `/s/${SHARE}`, to: `/login?share=${SHARE}` },
+        },
+        {
+          category: 'fetch',
+          data: {
+            url: `https://api.trippilot.co.kr/api/v1/shared/${SHARE}?src=share`,
+            method: 'GET',
+          },
+        },
+      ],
+    });
+
+    expect(JSON.stringify(out)).not.toContain(SHARE);
+    expect(out.request.url).toBe(
+      `https://app.trippilot.co.kr/s/${F}?src=share`
+    );
+    expect(out.breadcrumbs[0].data).toEqual({
+      from: `/s/${F}`,
+      to: `/login?share=${F}`,
+    });
+    expect(out.breadcrumbs[1].data.url).toBe(
+      `https://api.trippilot.co.kr/api/v1/shared/${F}?src=share`
+    );
+  });
+
+  it('S12 · 22자가 아닌 /s/ 경로·/shared/ 가 아닌 경로는 건드리지 않는다', async () => {
+    const out = await scrub<{ request: { url: string } }>({
+      request: {
+        url: 'https://a.example/s/short/shared/also-short/places/1234567890123456789012',
+      },
+    });
+
+    expect(out.request.url).toBe(
+      'https://a.example/s/short/shared/also-short/places/1234567890123456789012'
+    );
+  });
+
   it('S9 · 민감하지 않은 쿼리만 있는 주소는 바이트 그대로 둔다 (다시 인코딩하지 않는다)', async () => {
     const url = 'https://a.example/places?page=2&q=%EC%84%9C%EC%9A%B8&tag=a+b';
     const out = await scrub<{ request: { url: string } }>({ request: { url } });

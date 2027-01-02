@@ -42,6 +42,7 @@ import type {
   GenerateItineraryRequest,
   GenerationSession,
   GetMeRecordsParams,
+  GetSharedTokenParams,
   GetTripsTripIdChangeLogParams,
   GetTripsTripIdItineraryRevisionsParams,
   GetTripsTripIdOpportunitiesParams,
@@ -60,6 +61,9 @@ import type {
   RouteDay,
   RouteDayList,
   RouteDayUpload,
+  ShareLink,
+  ShareStatus,
+  SharedItinerary,
   SlotCandidates,
   SlotCandidatesRequest,
   StartReplanRequest,
@@ -5959,6 +5963,476 @@ export const usePostTripsTripIdItineraryConfirm = <
     queryClient
   );
 };
+/**
+ * @summary 일정 공유 링크 상태 — 켜져 있는지만 답한다(토큰은 해시로만 저장해 다시 보여줄 수 없다)
+ */
+export const getTripsTripIdShare = (tripId: string, signal?: AbortSignal) => {
+  return customInstance<ShareStatus>({
+    url: `/trips/${tripId}/share`,
+    method: 'GET',
+    signal,
+  });
+};
+
+export const getGetTripsTripIdShareQueryKey = (tripId: string) => {
+  return [`/trips/${tripId}/share`] as const;
+};
+
+export const getGetTripsTripIdShareQueryOptions = <
+  TData = Awaited<ReturnType<typeof getTripsTripIdShare>>,
+  TError = void,
+>(
+  tripId: string,
+  options?: {
+    query?: Partial<
+      UseQueryOptions<
+        Awaited<ReturnType<typeof getTripsTripIdShare>>,
+        TError,
+        TData
+      >
+    >;
+  }
+) => {
+  const { query: queryOptions } = options ?? {};
+
+  const queryKey =
+    queryOptions?.queryKey ?? getGetTripsTripIdShareQueryKey(tripId);
+
+  const queryFn: QueryFunction<
+    Awaited<ReturnType<typeof getTripsTripIdShare>>
+  > = ({ signal }) => getTripsTripIdShare(tripId, signal);
+
+  return {
+    queryKey,
+    queryFn,
+    enabled: tripId !== null && tripId !== undefined,
+    ...queryOptions,
+  } as UseQueryOptions<
+    Awaited<ReturnType<typeof getTripsTripIdShare>>,
+    TError,
+    TData
+  > & { queryKey: DataTag<QueryKey, TData, TError> };
+};
+
+export type GetTripsTripIdShareQueryResult = NonNullable<
+  Awaited<ReturnType<typeof getTripsTripIdShare>>
+>;
+export type GetTripsTripIdShareQueryError = void;
+
+export function useGetTripsTripIdShare<
+  TData = Awaited<ReturnType<typeof getTripsTripIdShare>>,
+  TError = void,
+>(
+  tripId: string,
+  options: {
+    query: Partial<
+      UseQueryOptions<
+        Awaited<ReturnType<typeof getTripsTripIdShare>>,
+        TError,
+        TData
+      >
+    > &
+      Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getTripsTripIdShare>>,
+          TError,
+          Awaited<ReturnType<typeof getTripsTripIdShare>>
+        >,
+        'initialData'
+      >;
+  },
+  queryClient?: QueryClient
+): DefinedUseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+};
+export function useGetTripsTripIdShare<
+  TData = Awaited<ReturnType<typeof getTripsTripIdShare>>,
+  TError = void,
+>(
+  tripId: string,
+  options?: {
+    query?: Partial<
+      UseQueryOptions<
+        Awaited<ReturnType<typeof getTripsTripIdShare>>,
+        TError,
+        TData
+      >
+    > &
+      Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getTripsTripIdShare>>,
+          TError,
+          Awaited<ReturnType<typeof getTripsTripIdShare>>
+        >,
+        'initialData'
+      >;
+  },
+  queryClient?: QueryClient
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+};
+export function useGetTripsTripIdShare<
+  TData = Awaited<ReturnType<typeof getTripsTripIdShare>>,
+  TError = void,
+>(
+  tripId: string,
+  options?: {
+    query?: Partial<
+      UseQueryOptions<
+        Awaited<ReturnType<typeof getTripsTripIdShare>>,
+        TError,
+        TData
+      >
+    >;
+  },
+  queryClient?: QueryClient
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+};
+/**
+ * @summary 일정 공유 링크 상태 — 켜져 있는지만 답한다(토큰은 해시로만 저장해 다시 보여줄 수 없다)
+ */
+
+export function useGetTripsTripIdShare<
+  TData = Awaited<ReturnType<typeof getTripsTripIdShare>>,
+  TError = void,
+>(
+  tripId: string,
+  options?: {
+    query?: Partial<
+      UseQueryOptions<
+        Awaited<ReturnType<typeof getTripsTripIdShare>>,
+        TError,
+        TData
+      >
+    >;
+  },
+  queryClient?: QueryClient
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+} {
+  const queryOptions = getGetTripsTripIdShareQueryOptions(tripId, options);
+
+  const query = useQuery(queryOptions, queryClient) as UseQueryResult<
+    TData,
+    TError
+  > & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+/**
+ * 비로그인으로 읽기 전용 열람이 되는 링크를 만든다. **토큰은 이 응답에서만 보인다** — 서버는 해시만 가진다. 링크 주소는 클라이언트가 `{웹 주소}/s/{token}` 으로 만든다. 생성된 일정이 없으면 404(`GET /trips/{tripId}/itinerary` 와 같다), 일정은 있으나 생성이 끝나지 않았으면(generationState≠COMPLETE) 409.
+ * @summary 일정 공유 켜기 — 새 링크 발급(이미 켜져 있으면 옛 링크는 즉시 죽고 새 링크가 된다)
+ */
+export const postTripsTripIdShare = (tripId: string, signal?: AbortSignal) => {
+  return customInstance<ShareLink>({
+    url: `/trips/${tripId}/share`,
+    method: 'POST',
+    signal,
+  });
+};
+
+export const getPostTripsTripIdShareMutationOptions = <
+  TError = void,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof postTripsTripIdShare>>,
+    TError,
+    { tripId: string },
+    TContext
+  >;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof postTripsTripIdShare>>,
+  TError,
+  { tripId: string },
+  TContext
+> => {
+  const mutationKey = ['postTripsTripIdShare'];
+  const { mutation: mutationOptions } = options
+    ? options.mutation &&
+      'mutationKey' in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey } };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof postTripsTripIdShare>>,
+    { tripId: string }
+  > = (props) => {
+    const { tripId } = props ?? {};
+
+    return postTripsTripIdShare(tripId);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type PostTripsTripIdShareMutationResult = NonNullable<
+  Awaited<ReturnType<typeof postTripsTripIdShare>>
+>;
+
+export type PostTripsTripIdShareMutationError = void;
+
+/**
+ * @summary 일정 공유 켜기 — 새 링크 발급(이미 켜져 있으면 옛 링크는 즉시 죽고 새 링크가 된다)
+ */
+export const usePostTripsTripIdShare = <TError = void, TContext = unknown>(
+  options?: {
+    mutation?: UseMutationOptions<
+      Awaited<ReturnType<typeof postTripsTripIdShare>>,
+      TError,
+      { tripId: string },
+      TContext
+    >;
+  },
+  queryClient?: QueryClient
+): UseMutationResult<
+  Awaited<ReturnType<typeof postTripsTripIdShare>>,
+  TError,
+  { tripId: string },
+  TContext
+> => {
+  return useMutation(
+    getPostTripsTripIdShareMutationOptions(options),
+    queryClient
+  );
+};
+/**
+ * @summary 일정 공유 끄기 — 링크 폐기(멱등, 이미 꺼져 있어도 204)
+ */
+export const deleteTripsTripIdShare = (
+  tripId: string,
+  signal?: AbortSignal
+) => {
+  return customInstance<void>({
+    url: `/trips/${tripId}/share`,
+    method: 'DELETE',
+    signal,
+  });
+};
+
+export const getDeleteTripsTripIdShareMutationOptions = <
+  TError = void,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof deleteTripsTripIdShare>>,
+    TError,
+    { tripId: string },
+    TContext
+  >;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof deleteTripsTripIdShare>>,
+  TError,
+  { tripId: string },
+  TContext
+> => {
+  const mutationKey = ['deleteTripsTripIdShare'];
+  const { mutation: mutationOptions } = options
+    ? options.mutation &&
+      'mutationKey' in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey } };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof deleteTripsTripIdShare>>,
+    { tripId: string }
+  > = (props) => {
+    const { tripId } = props ?? {};
+
+    return deleteTripsTripIdShare(tripId);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type DeleteTripsTripIdShareMutationResult = NonNullable<
+  Awaited<ReturnType<typeof deleteTripsTripIdShare>>
+>;
+
+export type DeleteTripsTripIdShareMutationError = void;
+
+/**
+ * @summary 일정 공유 끄기 — 링크 폐기(멱등, 이미 꺼져 있어도 204)
+ */
+export const useDeleteTripsTripIdShare = <TError = void, TContext = unknown>(
+  options?: {
+    mutation?: UseMutationOptions<
+      Awaited<ReturnType<typeof deleteTripsTripIdShare>>,
+      TError,
+      { tripId: string },
+      TContext
+    >;
+  },
+  queryClient?: QueryClient
+): UseMutationResult<
+  Awaited<ReturnType<typeof deleteTripsTripIdShare>>,
+  TError,
+  { tripId: string },
+  TContext
+> => {
+  return useMutation(
+    getDeleteTripsTripIdShareMutationOptions(options),
+    queryClient
+  );
+};
+/**
+ * 링크를 가진 누구나 본다. **보이는 것**: 목적지 라벨·N박M일·Day 별 장소(이름·좌표·분류·사진·영업시간·시각·거리 문자열)· 인기 숙소(목적지 도시 것, 없으면 빈 배열). **숨기는 것**: 작성자·여행 제목·달력 날짜·숙소·방문 기록·메모· AI 선정 이유·내부 ID·차선책. 시각은 솔버 검증값(INV-2), 소요시간은 없다(INV-3). 거리 문자열은 **각 날 첫 슬롯에는 싣지 않는다** — 그 거리의 기준점이 숙소나 재계획 시점의 현재 위치(비공개)라서다. 직전 슬롯이 공개 표면이 없어 빠진 슬롯도 같다. 계정이 탈퇴 유예·전면 정지 중이면 링크는 같은 404 다(풀리면 그대로 다시 열린다). 없는 토큰·끈 링크·삭제된 여행·생성이 끝나지 않은 일정은 **같은 404** 다(존재 은닉). 응답에 `X-Robots-Tag: noindex, nofollow, noarchive` · `Cache-Control: no-store` · `Referrer-Policy: no-referrer`. 숙소 클릭은 `/stays/{stayId}/outbound?src=share` 로 보낸다(이미 비로그인 허용).
+ * @summary 공유 일정 열람(비로그인·읽기 전용)
+ */
+export const getSharedToken = (
+  token: string,
+  params?: GetSharedTokenParams,
+  signal?: AbortSignal
+) => {
+  return customInstance<SharedItinerary>({
+    url: `/shared/${token}`,
+    method: 'GET',
+    params,
+    signal,
+  });
+};
+
+export const getGetSharedTokenQueryKey = (
+  token: string,
+  params?: GetSharedTokenParams
+) => {
+  return [`/shared/${token}`, ...(params ? [params] : [])] as const;
+};
+
+export const getGetSharedTokenQueryOptions = <
+  TData = Awaited<ReturnType<typeof getSharedToken>>,
+  TError = void,
+>(
+  token: string,
+  params?: GetSharedTokenParams,
+  options?: {
+    query?: Partial<
+      UseQueryOptions<Awaited<ReturnType<typeof getSharedToken>>, TError, TData>
+    >;
+  }
+) => {
+  const { query: queryOptions } = options ?? {};
+
+  const queryKey =
+    queryOptions?.queryKey ?? getGetSharedTokenQueryKey(token, params);
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof getSharedToken>>> = ({
+    signal,
+  }) => getSharedToken(token, params, signal);
+
+  return {
+    queryKey,
+    queryFn,
+    enabled: token !== null && token !== undefined,
+    ...queryOptions,
+  } as UseQueryOptions<
+    Awaited<ReturnType<typeof getSharedToken>>,
+    TError,
+    TData
+  > & { queryKey: DataTag<QueryKey, TData, TError> };
+};
+
+export type GetSharedTokenQueryResult = NonNullable<
+  Awaited<ReturnType<typeof getSharedToken>>
+>;
+export type GetSharedTokenQueryError = void;
+
+export function useGetSharedToken<
+  TData = Awaited<ReturnType<typeof getSharedToken>>,
+  TError = void,
+>(
+  token: string,
+  params: undefined | GetSharedTokenParams,
+  options: {
+    query: Partial<
+      UseQueryOptions<Awaited<ReturnType<typeof getSharedToken>>, TError, TData>
+    > &
+      Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getSharedToken>>,
+          TError,
+          Awaited<ReturnType<typeof getSharedToken>>
+        >,
+        'initialData'
+      >;
+  },
+  queryClient?: QueryClient
+): DefinedUseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+};
+export function useGetSharedToken<
+  TData = Awaited<ReturnType<typeof getSharedToken>>,
+  TError = void,
+>(
+  token: string,
+  params?: GetSharedTokenParams,
+  options?: {
+    query?: Partial<
+      UseQueryOptions<Awaited<ReturnType<typeof getSharedToken>>, TError, TData>
+    > &
+      Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getSharedToken>>,
+          TError,
+          Awaited<ReturnType<typeof getSharedToken>>
+        >,
+        'initialData'
+      >;
+  },
+  queryClient?: QueryClient
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+};
+export function useGetSharedToken<
+  TData = Awaited<ReturnType<typeof getSharedToken>>,
+  TError = void,
+>(
+  token: string,
+  params?: GetSharedTokenParams,
+  options?: {
+    query?: Partial<
+      UseQueryOptions<Awaited<ReturnType<typeof getSharedToken>>, TError, TData>
+    >;
+  },
+  queryClient?: QueryClient
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+};
+/**
+ * @summary 공유 일정 열람(비로그인·읽기 전용)
+ */
+
+export function useGetSharedToken<
+  TData = Awaited<ReturnType<typeof getSharedToken>>,
+  TError = void,
+>(
+  token: string,
+  params?: GetSharedTokenParams,
+  options?: {
+    query?: Partial<
+      UseQueryOptions<Awaited<ReturnType<typeof getSharedToken>>, TError, TData>
+    >;
+  },
+  queryClient?: QueryClient
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+} {
+  const queryOptions = getGetSharedTokenQueryOptions(token, params, options);
+
+  const query = useQuery(queryOptions, queryClient) as UseQueryResult<
+    TData,
+    TError
+  > & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
 /**
  * 확정된 변경을 사유·전후 스냅숏·시각·출처와 함께 남긴 append-only 이력(US-PLANB-09). ⚠ **현재 생산자가 없어 항상 빈 목록이다.** 사용자 편집 이력은 DEC-U3-1 로 U3 소유가 되어 `GET /trips/{tripId}/itinerary/revisions` 로 옮겨갔고(TRIP-310), 이 엔드포인트는 Plan-B(U4)·아카이브(U5) 원천을 기다린다. 그때까지 화면에 붙이지 말 것.
  * @summary 변경 이력 타임라인 — "이날 무엇을 왜 바꿨는지"(최신순)

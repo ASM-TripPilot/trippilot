@@ -12,9 +12,11 @@ dependencies {
     implementation(project(":common:core"))             // R5: 에러 계약
     implementation(project(":modules:change-log"))      // R1: changelog.api(ChangeLogFacade)만 — 확정 시 이력 append(BR-U4-30)
     implementation(project(":modules:trip"))            // R1: trip.api(TripFacade)만 — 날짜·소유 조회
+    implementation(project(":modules:auth"))            // R1: auth.api(AccountStatusFacade)만 — 탈퇴 유예·정지 계정의 공유 링크를 닫는다
     implementation(project(":modules:profile"))         // R1: profile.api(PreferenceFacade)만 — 취향 7축·예산등급
     implementation(project(":modules:saved-accommodation")) // R1: saved-accommodation.api(BaseAnchorFacade)만 — 거점 좌표 앵커
     implementation(project(":modules:place-data"))      // R1: place-data.api(CandidatePoolPort)만 — Fake 에이전트가 실 ACTIVE 후보 emit
+    implementation(project(":modules:accommodation-search")) // R1: accommodation-search.api(CuratedStayFacade)만 — 공유 열람의 인기 숙소 줄
     implementation(libs.spring.boot.starter.data.jpa)  // out/persistence — itinerary/day/slot
     implementation(libs.spring.boot.starter.web)
     implementation(libs.spring.boot.starter.validation)        // adapter/in/web — 생성 API + RestClient(AI 경계 호출)

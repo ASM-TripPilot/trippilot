@@ -20,6 +20,7 @@ const SENSITIVE_KEYS = new Set([
   'lng',
   'latitude',
   'longitude',
+  'share', // 공유 토큰을 싣는 `?share=<공유 토큰>` — 지금 앱은 안 싣지만(복사 기능 전) 옛 링크·복사 기능이 붙을 때를 위해 남긴다
 ]);
 
 function normalizeKey(key: string): string {
@@ -68,10 +69,18 @@ function scrubQueryString(value: string): string {
     : scrubQuery(value);
 }
 
-/** URL 의 `#…`(fragment)를 떼고(TRIP-1650) 쿼리의 민감 값을 지운다. 문자열이 아니면 그대로 둔다. */
+/**
+ * 일정 공유 링크 토큰(22자 base64url)은 **경로**에 실린다 — 웹 `/s/{token}`·API `/shared/{token}`. 링크가 곧 권한이라
+ * 크래시 리포트(제3자)로 나가면 안 된다. 쿼리용 스크러버가 못 닿는 자리라 경로를 따로 지운다.
+ */
+const PATH_SHARE_TOKEN = /(\/(?:s|shared)\/)[A-Za-z0-9_-]{22}(?![\w-])/g;
+
+/** URL 의 `#…`(fragment)를 떼고(TRIP-1650) 경로의 공유 토큰·쿼리의 민감 값을 지운다. 문자열이 아니면 그대로 둔다. */
 function scrubUrl(value: unknown): unknown {
   if (typeof value !== 'string') return value;
-  const withoutFragment = value.split('#', 1)[0];
+  const withoutFragment = value
+    .split('#', 1)[0]
+    .replace(PATH_SHARE_TOKEN, `$1${FILTERED}`);
   const q = withoutFragment.indexOf('?');
   if (q < 0) return withoutFragment;
   return (
@@ -90,6 +99,7 @@ function scrubText(text: string): string {
     .replace(JWT, FILTERED)
     .replace(BEARER, `$1 ${FILTERED}`)
     .replace(EMAIL, FILTERED)
+    .replace(PATH_SHARE_TOKEN, `$1${FILTERED}`)
     .replace(QUERY_PAIR, (whole, sep: string, key: string) =>
       isSensitiveQueryKey(decodeKey(key)) ? `${sep}${key}=${FILTERED}` : whole
     );

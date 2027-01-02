@@ -54,6 +54,7 @@ import { MapSheetShell } from '@/widgets/map-sheet-shell';
 import { SheetHeader } from '@/widgets/map-sheet-shell';
 
 import { NoBaseNoticeCard } from './NoBaseNoticeCard';
+import { ShareLinkCard } from './ShareLinkCard';
 
 /**
  * h25/h34 완성·확정 일정 배선(TRIP-299·300·354) — 두 조회를 잇는다. 시간표/지도 세그먼트
@@ -509,6 +510,10 @@ export function ItineraryPlanPage({
               }}
             />
           )}
+          {/* 링크 공유 — 끝까지 생성된 일정에만(PARTIAL 중 공유는 서버가 409). 켜짐 여부를 알 때만 그려진다. */}
+          {itinerary.data?.generationState === 'COMPLETE' ? (
+            <ShareLinkCard tripId={tripId} />
+          ) : null}
           <CuratedStaysSection controller={curated} />
         </View>
       </MapSheetShell>

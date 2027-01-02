@@ -53,6 +53,8 @@ const KNOWN_SEGMENTS = new Set([
   'saved-stays',
   'search',
   'settings',
+  'share',
+  'shared',
   'stays',
   'style',
   'summary',
