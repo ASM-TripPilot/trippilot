@@ -59,6 +59,8 @@ class SecurityConfig {
                 // (칸 3 어트리뷰션 표준이 Custom Tab/SFSafariVC 다). 토큰이 오면 계정이 클릭에 남고,
                 // 없으면 익명 클릭 — 익명도 "운영 중인 매체" 증거는 된다.
                 it.requestMatchers(HttpMethod.GET, "/api/v1/stays/*/outbound").permitAll()
+                // 일정 공유 열람(비로그인 읽기 전용) — 토큰(128비트)이 곧 권한이다. 켜기/끄기는 /trips/{id}/share 로 인증 필요.
+                it.requestMatchers(HttpMethod.GET, "/api/v1/shared/*").permitAll()
                 it.requestMatchers("/actuator/health", "/actuator/health/**").permitAll() // compose·k8s 헬스체크
                 it.requestMatchers(HttpMethod.GET, "/api/health", "/api/integration").permitAll() // 통합 프로브
                 // API 문서(Swagger UI·스펙·정적 자산) — 로컬/개발 열람용(프로덕션은 프로파일로 차단 권장)

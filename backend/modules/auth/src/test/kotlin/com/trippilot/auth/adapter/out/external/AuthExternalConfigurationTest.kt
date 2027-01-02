@@ -6,6 +6,7 @@ import io.kotest.matchers.longs.shouldBeLessThan
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.types.shouldBeInstanceOf
 import org.springframework.web.client.ResourceAccessException
+import java.net.InetAddress
 import java.net.ServerSocket
 import java.net.Socket
 import java.net.SocketTimeoutException
@@ -23,7 +24,7 @@ import kotlin.system.measureTimeMillis
 class AuthExternalConfigurationTest : StringSpec({
 
     "응답하지 않는 IdP 에 로그인 스레드가 물리지 않는다" {
-        val server = ServerSocket(0)
+        val server = ServerSocket(0, 50, InetAddress.getLoopbackAddress())
         val held = mutableListOf<Socket>()
         // 연결은 받아주고 한 바이트도 쓰지 않는다.
         val accepter = thread(isDaemon = true) { runCatching { while (true) held += server.accept() } }
@@ -58,7 +59,7 @@ class AuthExternalConfigurationTest : StringSpec({
      * (적대적 리뷰 실측 — KDoc 은 "테스트가 같은 코드를 태운다"고 적고 있었지만 호출자가 0이었다).
      */
     "Apple JWKS 조회도 응답하지 않는 서버에 물리지 않는다" {
-        val server = ServerSocket(0)
+        val server = ServerSocket(0, 50, InetAddress.getLoopbackAddress())
         val held = mutableListOf<Socket>()
         val accepter = thread(isDaemon = true) { runCatching { while (true) held += server.accept() } }
         try {
@@ -92,7 +93,7 @@ class AuthExternalConfigurationTest : StringSpec({
      * 그만큼 걸린다. 짧은 값으로 바꾸면 위 테스트와 같은 것을 두 번 재게 된다.
      */
     "운영 @Bean 이 실제로 타임아웃을 달고 나온다 — 인자 없는 경로" {
-        val server = ServerSocket(0)
+        val server = ServerSocket(0, 50, InetAddress.getLoopbackAddress())
         val held = mutableListOf<Socket>()
         val accepter = thread(isDaemon = true) { runCatching { while (true) held += server.accept() } }
         try {

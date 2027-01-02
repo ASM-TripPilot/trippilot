@@ -2079,6 +2079,56 @@ paths:
         '200': { description: 확정됨, content: { application/json: { schema: { $ref: '#/components/schemas/Itinerary' } } } }
         '404': { description: 여행 없음/타 계정/생성된 일정 없음 }
         '409': { description: 이미 확정됨 · 생성 진행 중(generationState=PARTIAL) · 포함 장소가 더 이상 유효하지 않음 }
+  /trips/{tripId}/share:
+    parameters:
+      - { name: tripId, in: path, required: true, schema: { type: string, format: uuid } }
+    get:
+      tags: [trips]
+      summary: 일정 공유 링크 상태 — 켜져 있는지만 답한다(토큰은 해시로만 저장해 다시 보여줄 수 없다)
+      responses:
+        '200': { description: 상태, content: { application/json: { schema: { $ref: '#/components/schemas/ShareStatus' } } } }
+        '404': { description: 여행 없음/타 계정 }
+    post:
+      tags: [trips]
+      summary: 일정 공유 켜기 — 새 링크 발급(이미 켜져 있으면 옛 링크는 즉시 죽고 새 링크가 된다)
+      description: >
+        비로그인으로 읽기 전용 열람이 되는 링크를 만든다. **토큰은 이 응답에서만 보인다** — 서버는 해시만 가진다.
+        링크 주소는 클라이언트가 `{웹 주소}/s/{token}` 으로 만든다.
+        생성된 일정이 없으면 404(`GET /trips/{tripId}/itinerary` 와 같다), 일정은 있으나 생성이 끝나지 않았으면(generationState≠COMPLETE) 409.
+      responses:
+        '201': { description: 발급됨, content: { application/json: { schema: { $ref: '#/components/schemas/ShareLink' } } } }
+        '404': { description: 여행 없음/타 계정/생성된 일정 없음 }
+        '409': { description: 일정 생성이 끝나지 않음(PARTIAL·FAILED) }
+    delete:
+      tags: [trips]
+      summary: 일정 공유 끄기 — 링크 폐기(멱등, 이미 꺼져 있어도 204)
+      responses:
+        '204': { description: 폐기됨 }
+        '404': { description: 여행 없음/타 계정 }
+  /shared/{token}:
+    get:
+      tags: [trips]
+      summary: 공유 일정 열람(비로그인·읽기 전용)
+      description: >
+        링크를 가진 누구나 본다. **보이는 것**: 목적지 라벨·N박M일·Day 별 장소(이름·좌표·분류·사진·영업시간·시각·거리 문자열)·
+        인기 숙소(목적지 도시 것, 없으면 빈 배열). **숨기는 것**: 작성자·여행 제목·달력 날짜·숙소·방문 기록·메모·
+        AI 선정 이유·내부 ID·차선책. 시각은 솔버 검증값(INV-2), 소요시간은 없다(INV-3).
+        거리 문자열은 **각 날 첫 슬롯에는 싣지 않는다** — 그 거리의 기준점이 숙소나 재계획 시점의 현재 위치(비공개)라서다. 직전 슬롯이 공개 표면이 없어 빠진 슬롯도 같다.
+        계정이 탈퇴 유예·전면 정지 중이면 링크는 같은 404 다(풀리면 그대로 다시 열린다).
+        없는 토큰·끈 링크·삭제된 여행·생성이 끝나지 않은 일정은 **같은 404** 다(존재 은닉).
+        응답에 `X-Robots-Tag: noindex, nofollow, noarchive` · `Cache-Control: no-store` · `Referrer-Policy: no-referrer`.
+        숙소 클릭은 `/stays/{stayId}/outbound?src=share` 로 보낸다(이미 비로그인 허용).
+      security:
+        - {}
+      parameters:
+        - { name: token, in: path, required: true, schema: { type: string, pattern: '^[A-Za-z0-9_-]{22}$' } }
+        - { name: src, in: query, required: false, schema: { type: string, maxLength: 30 }, description: '유입 채널 — 모양이 틀리면 버린다(열람은 그대로). 클릭 기록의 src 와 같은 어휘' }
+        - { name: utm_source, in: query, required: false, schema: { type: string, maxLength: 40 } }
+        - { name: utm_medium, in: query, required: false, schema: { type: string, maxLength: 40 } }
+        - { name: utm_campaign, in: query, required: false, schema: { type: string, maxLength: 40 } }
+      responses:
+        '200': { description: 열람, content: { application/json: { schema: { $ref: '#/components/schemas/SharedItinerary' } } } }
+        '404': { description: 없는 링크 }
   /trips/{tripId}/change-log:
     parameters:
       - { name: tripId, in: path, required: true, schema: { type: string, format: uuid } }
@@ -5179,6 +5229,51 @@ components:
             이 기기에 **실제로 쏠 수 있는가**. 화면이 `권한 필요` 안내를 그릴 근거다 —
             등록에 성공했다는 것과 알림이 간다는 것은 다른 말이다.
 
+    ShareStatus:
+      type: object
+      required: [enabled]
+      properties:
+        enabled: { type: boolean }
+        createdAt: { type: string, format: date-time, nullable: true, description: 켜진 시각. 꺼져 있으면 null }
+    ShareLink:
+      type: object
+      required: [token, createdAt]
+      properties:
+        token: { type: string, example: 'Zk3p9Q2v7XbYtR1sLm0aWg', description: '22자 base64url. 이 응답에서만 보인다' }
+        createdAt: { type: string, format: date-time }
+    SharedSlot:
+      type: object
+      required: [startAt, endAt, endsNextDay, nameKo, lat, lng, category, tags]
+      description: 공유용 슬롯 — `Itinerary` 슬롯에서 개인 정보(내부 ID·AI 이유·차선책·위반·표시 덮어쓰기)를 뺀 별도 모양이다.
+      properties:
+        startAt: { type: string, description: 'HH:mm:ss (솔버 검증값 INV-2)' }
+        endAt: { type: string }
+        endsNextDay: { type: boolean }
+        distanceRange: { type: string, nullable: true, description: 직전 지점에서의 거리 문자열(INV-3 — 소요시간 없음) }
+        nameKo: { type: string }
+        lat: { type: number, format: double }
+        lng: { type: number, format: double }
+        category: { type: string }
+        openingHours: { type: string, nullable: true }
+        imageUrl: { type: string, nullable: true }
+        imageLicense: { nullable: true, allOf: [{ $ref: '#/components/schemas/ImageLicense' }] }
+        tags: { type: array, items: { type: string } }
+    SharedDay:
+      type: object
+      required: [day, slots]
+      properties:
+        day: { type: integer, minimum: 1, description: 'Day N — 달력 날짜는 싣지 않는다' }
+        slots: { type: array, items: { $ref: '#/components/schemas/SharedSlot' } }
+    SharedItinerary:
+      type: object
+      required: [label, days, stays]
+      properties:
+        label: { type: string, example: '포항 2박 3일', description: '목적지 + 박수. 여행 제목(사용자 입력)은 싣지 않는다' }
+        days: { type: array, items: { $ref: '#/components/schemas/SharedDay' } }
+        stays:
+          type: array
+          items: { $ref: '#/components/schemas/CuratedStay' }
+          description: 목적지 도시의 인기 숙소(`/stays/curated` 와 같은 항목). 모르는 도시면 빈 배열 — 화면은 줄을 숨긴다
   responses:
     ValidationError:
       description: 입력 검증 실패

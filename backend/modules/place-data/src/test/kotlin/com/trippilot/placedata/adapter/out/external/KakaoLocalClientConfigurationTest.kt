@@ -6,6 +6,7 @@ import io.kotest.matchers.longs.shouldBeLessThan
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.types.shouldBeInstanceOf
 import org.springframework.web.client.ResourceAccessException
+import java.net.InetAddress
 import java.net.ServerSocket
 import java.net.Socket
 import java.net.SocketTimeoutException
@@ -24,7 +25,7 @@ import kotlin.system.measureTimeMillis
 class KakaoLocalClientConfigurationTest : StringSpec({
 
     "응답하지 않는 벤더에 스레드가 물리지 않는다 — read 타임아웃이 상한을 만든다" {
-        val server = ServerSocket(0)
+        val server = ServerSocket(0, 50, InetAddress.getLoopbackAddress())
         val held = mutableListOf<Socket>()
         // 연결은 받아주고 한 바이트도 쓰지 않는다.
         val accepter = thread(isDaemon = true) { runCatching { while (true) held += server.accept() } }

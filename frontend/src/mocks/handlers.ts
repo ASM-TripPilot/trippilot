@@ -472,6 +472,12 @@ export const handlers = [
     HttpResponse.json({ affiliateNoticeDismissed: false })
   ),
 
+  // 일정 공유 링크 — 일정 화면(`ItineraryPlanPage`)이 완성 일정마다 켜짐 여부를 묻는다. `/saved-stays` 와 같은 이유
+  // (통합 버킷 onUnhandledRequest:'error')로 무해한 기본값 = 꺼짐. 켜짐 얼굴은 `server.use(...)` 로 덮는다.
+  http.get(`${BASE}/trips/:tripId/share`, () =>
+    HttpResponse.json({ enabled: false, createdAt: null })
+  ),
+
   // 상황 감지 FE-C — 허브가 active 얼굴마다 묻는 기회 조회의 기본값은 빈 목록(서버의 꺼짐·범위 밖과 같다 = 카드 없음).
   // 카드가 필요한 테스트는 `server.use(...)` 로 덮는다.
   http.get(`${BASE}/trips/:tripId/opportunities`, () =>

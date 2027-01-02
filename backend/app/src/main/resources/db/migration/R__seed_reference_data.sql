@@ -7,9 +7,19 @@
 -- 온보딩 필수 = 이용약관·개인정보 2종(설계 §7). 나머지는 각 동의 플로우에서 사용.
 -- 같은 (type, version) 이면 본문을 갱신한다(DO UPDATE) — 종전 DO NOTHING 은 이미 심긴
 -- 플레이스홀더 행을 영영 못 고쳤다(QA-2026-09-26 #003 · 09-25 #028 재발의 원인).
--- 본문 개정은 사용자 0명인 지금만 이렇게 한다 — 실사용자가 생기면 버전을 올리고
--- reconsent_required 로 재동의를 받는다(consent_log FK 가 (type, version) 을 참조한다).
-INSERT INTO terms_version (terms_type, version, body, effective_at, reconsent_required) VALUES
+-- 단 **이미 시행된 판**(DB 의 effective_at ≤ now)은 사용자가 동의한 본문이라 덮지 않는다 — 시드가 다르면 아래 검사가
+-- 마이그레이션을 실패시켜 배포가 멈춘다. 시행된 판을 고치려면 버전을 올리고 reconsent_required 로 재동의를 받는다
+-- (consent_log FK 가 (type, version) 을 참조한다). 시행 전 판(예: 처리방침 1.2)은 시행일 전까지 여기서 고칠 수 있다.
+-- 다만 그 시행일을 지금 이전으로 당기지는 못한다(공고 없이 소급 시행된다). 같은 이유로, 판이 이미 하나라도 있는 종류에
+-- 새 판을 지난 시행일로 넣을 수도 없다. 판이 하나도 없는 종류(빈 DB 의 첫 시드)는 지난 시행일 그대로 들어간다.
+-- 판 행의 모양(종류·버전·$body$ 본문·TIMESTAMPTZ 시행일 순)은 법률 페이지 렌더러(backend/scripts/render_legal_pages.py)도 읽는다.
+-- 담아 두는 표는 임시 표가 아니라 app 스키마의 일반 표다 — 운영 bootstrap 이 PUBLIC 의 TEMPORARY 를 회수해 임시 표를 못 만든다.
+-- 트랜잭션 안에서 만들고 지우므로 실패하면 같이 롤백된다. 앞의 DROP 은 자동 커밋으로 돌리다 중간에 멈춘 찌꺼기용이다.
+DROP TABLE IF EXISTS terms_seed;
+CREATE TABLE terms_seed (
+  terms_type varchar(20), version varchar(40), body text, effective_at timestamptz, reconsent_required boolean
+);
+INSERT INTO terms_seed (terms_type, version, body, effective_at, reconsent_required) VALUES
   ('TERMS_OF_SERVICE', '1.0', $body$# TripPilot 서비스 이용약관
 
 ## 제1조 (목적)
@@ -259,7 +269,7 @@ TripPilot(이하 "서비스")을 운영하는 트립파일럿(대표: 송승윤,
   -- 공지 = 이 행이 develop 에 들어가 공개 웹(legal-pages)이 1.2 를 대표 판으로 거는 때. 시행일은 그로부터 30일 이상 뒤.
   ('PRIVACY_POLICY', '1.2', $body$# TripPilot 개인정보 처리방침
 
-> 시행일: 2027-01-26 (개정 — 수집 항목에 접속 기록 추가. 직전 판 1.1: 2026-11-25)
+> 시행일: 2027-01-26 (개정 — 수집 항목에 접속 기록 추가, 일정 공유 링크 안내 추가. 직전 판 1.1: 2026-11-25)
 
 TripPilot(이하 "서비스")을 운영하는 트립파일럿(대표: 송승윤, 사업자등록번호 810-05-03734,
 이하 "운영자")은 이용자의 개인정보를
@@ -279,17 +289,20 @@ TripPilot(이하 "서비스")을 운영하는 트립파일럿(대표: 송승윤,
 | 로그인 세션(토큰) | 로그인 | 로그인 유지 | **탈퇴 요청 시 즉시 폐기** |
 | 여행 취향(온보딩 선호) | 온보딩·설정 | AI 일정 개인화 | 탈퇴 + 30일 |
 | 저장한 숙소·장소 | 이용 중 | 탐색·일정 생성 재료 | 탈퇴 + 30일 |
-| 여행·일정 정보 | 이용 중 | 일정 생성·재계획 | 탈퇴 + 30일 |
+| 여행·일정 정보 | 이용 중 | 일정 생성·재계획, 이용자가 켠 공유 링크의 열람 제공 | 탈퇴 + 30일 |
 | 방문 기록(방문 체크·좌표*) | 여행 중 | 여행 기록·일정 재계획 | 탈퇴 + 30일 |
 | 사진 메타정보(촬영시각·위치정보*) | 사진 첨부 | 여행 기록 | 탈퇴 + 30일 (사진 원본은 기기에만 저장, 서버 미보관) |
 | 방문 메모·회고·여행 요약·스타일 분석 | 이용 중 | 기록·개인화 | 탈퇴 + 30일 |
 | AI 도우미 대화 내용·대화 요약 | 도우미 이용 시 | 도우미 답변·대화 맥락 유지 | 마지막 이용 후 90일 (**탈퇴 요청 시 즉시 파기·복원 불가**) |
 | 알림 내역·푸시 토큰·알림 설정 | 이용 중 | 알림 전달 | 탈퇴 + 30일 (무효 토큰은 확인 즉시 삭제) |
 | 예약 이동 클릭 기록(클릭 식별자·숙소·날짜/인원 조건·시각) | 예약 링크 이동 시 | 서비스 개선·제휴 성과 확인 | 탈퇴 + 30일 |
+| 공유 링크 열람 통계(유입 채널·열람 시각 — 이 기록에는 열람자를 식별하는 정보를 담지 않음) | 공유 링크 열람 시 | 서비스 개선 | 탈퇴 + 30일(계정 파기 시점)에 링크와의 연결이 끊긴 익명 통계로 보관 |
 | 접속 기록(IP 주소·접속 일시·요청 경로·처리 결과. 검색어·위치 좌표 같은 요청 내용은 남기지 않음) | 서비스 이용 시 자동 생성 | 장애 확인·부정 이용 방지 | 생성 후 최대 90일 (탈퇴와 관계없이 자동 삭제) |
 | 동의 이력·위치정보 확인자료 | 동의·위치 처리 시 | 법정 보존 | 아래 위치정보 절 참조 |
 
 \* 표시는 개인위치정보 — 아래 **6. 위치정보의 처리** 절이 함께 적용됩니다.
+
+**일정 공유 링크**: 이용자가 직접 켠 일정만 링크를 가진 누구나 로그인 없이 열람할 수 있습니다. 열람 화면에는 작성자·여행 제목·달력 날짜·숙소·방문 기록·메모가 포함되지 않으며, 검색 엔진에는 노출되지 않습니다. 공유를 끄거나 링크를 다시 만들면 이전 링크의 열람은 즉시 중단됩니다.
 
 ## 2. 수집 방법
 
@@ -486,9 +499,28 @@ TripPilot이 나의 **과거 여행 기록**(방문 기록·회고·여행 스�
 
 동의 상태는 회원 탈퇴 + 30일 유예 후 파기되며, 동의·철회 이력은 법정 증적으로 보존됩니다.
 (과거 기록 자체의 보유는 이 동의와 무관하게 개인정보 처리방침 1항을 따릅니다 — 이 동의는
-"기록의 개인화 활용" 여부만 정합니다.)$body$, TIMESTAMPTZ '2026-01-01 00:00:00+00', false)
+"기록의 개인화 활용" 여부만 정합니다.)$body$, TIMESTAMPTZ '2026-01-01 00:00:00+00', false);
+
+DO $guard$
+DECLARE changed text;
+BEGIN
+  SELECT string_agg(s.terms_type || ' ' || s.version, ', ' ORDER BY s.terms_type, s.version) INTO changed
+  FROM terms_seed s LEFT JOIN terms_version t USING (terms_type, version)
+  WHERE (t.effective_at <= now() AND (t.body <> s.body OR t.effective_at <> s.effective_at))
+     OR (t.effective_at > now() AND s.effective_at <= now())
+     OR (t.effective_at IS NULL AND s.effective_at <= now()
+         AND EXISTS (SELECT 1 FROM terms_version o WHERE o.terms_type = s.terms_type));
+  IF changed IS NOT NULL THEN
+    RAISE EXCEPTION '약관 시드가 시행된 판을 고치거나 지금 이전 시행일을 새로 매깁니다: % — 시행된 판은 그대로 두고, 새 판·시행 전 판의 시행일은 지금 이후로 두세요', changed;
+  END IF;
+END
+$guard$;
+
+INSERT INTO terms_version (terms_type, version, body, effective_at, reconsent_required)
+SELECT terms_type, version, body, effective_at, reconsent_required FROM terms_seed
 ON CONFLICT (terms_type, version) DO UPDATE
   SET body = EXCLUDED.body, effective_at = EXCLUDED.effective_at;
+DROP TABLE terms_seed;
 
 -- ── 금칙어 사전 (P8 플레이스홀더) — 활성 버전 정확히 1개(INV-B1) ──
 INSERT INTO banned_word_dictionary (dict_version, entries, active) VALUES
